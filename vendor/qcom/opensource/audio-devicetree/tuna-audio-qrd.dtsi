@@ -29,15 +29,14 @@
 
 &swr0 {
 	wsa884x_0220: wsa884x@02170220 {
-		qcom,spkr-sd-n-node = <&wsa_spkr_en13>;
-		sound-name-prefix = "SpkrLeft";
-		status = "okay";
+		status = "disabled";
 	};
 
 	wsa884x_0221: wsa884x@02170221 {
 		status = "disabled";
 	};
 };
+
 
 &wcd9378_codec {
 	status = "disabled";
@@ -60,12 +59,12 @@
 };
 
 &wsa_macro {
+	status = "disabled";
 	qcom,wsa-bat-cfgs = <1>, <1>;
 };
 
 &swr_haptics {
-	status = "okay";
-	swr-slave-supply = <&hap_swr_slave_reg>;
+	status = "disabled";
 };
 
 &wcd939x_codec {
@@ -94,8 +93,55 @@
 	status = "disabled";
 };
 
+&cdc_pri_mi2s_gpios {
+	status = "disabled";
+};
+
+&fm_i2s1_gpios {
+	status = "disabled";
+};
+
+&cdc_quat_mi2s_gpios {
+	status = "disabled";
+};
+
+&cdc_quin_mi2s_gpios {
+	status = "disabled";
+};
+
+&cdc_sen_mi2s_gpios {
+	status = "disabled";
+};
+
+&cdc_sep_mi2s_gpios {
+	status = "disabled";
+};
+
+&cdc_sec_mi2s_gpios {
+	status = "okay";
+};
+
+&qupv3_se5_i2c {
+	status = "okay";
+	tfa98xx@34 {
+		compatible = "tfa,tfa98xx";
+		reg = <0x34>;
+		reset-gpio = <&tlmm 2 0>;
+		rcvspk-gpio = <&tlmm 116 0>;
+		reset-polarity=<0>;
+	};
+	tfa98xx@35 {
+		compatible = "tfa,tfa98xx";
+		reg = <0x35>;
+		reset-gpio = <&tlmm 69 0>;
+		reset-polarity=<0>;
+	};
+};
+
+
 &tuna_snd {
 	qcom,model = "tuna-qrd-snd-card";
+	swr-haptics-unsupported;
 	qcom,audio-routing =
 		"AMIC1", "Analog Mic1",
 		"AMIC1", "MIC BIAS1",
@@ -105,6 +151,8 @@
 		"AMIC3", "MIC BIAS3",
 		"AMIC4", "Analog Mic4",
 		"AMIC4", "MIC BIAS4",
+		"AMIC5", "Analog Mic5",
+		"AMIC5", "MIC BIAS4",
 		"VA AMIC1", "Analog Mic1",
 		"VA AMIC1", "VA MIC BIAS1",
 		"VA AMIC2", "Analog Mic2",
@@ -113,18 +161,21 @@
 		"VA AMIC3", "VA MIC BIAS3",
 		"VA AMIC4", "Analog Mic4",
 		"VA AMIC4", "VA MIC BIAS4",
+		"VA AMIC5", "Analog Mic5",
+		"VA AMIC5", "VA MIC BIAS4",
 		"IN1_HPHL", "HPHL_OUT",
 		"IN2_HPHR", "HPHR_OUT",
 		"IN3_EAR", "AUX_OUT",
+		#if 0
 		"HAP_IN", "PCM_OUT",
 		"WSA SRC0_INP", "SRC0",
 		"WSA_TX DEC0_INP", "TX DEC0 MUX",
 		"WSA_TX DEC1_INP", "TX DEC1 MUX",
+		#endif
 		"RX_TX DEC0_INP", "TX DEC0 MUX",
 		"RX_TX DEC1_INP", "TX DEC1 MUX",
 		"RX_TX DEC2_INP", "TX DEC2 MUX",
 		"RX_TX DEC3_INP", "TX DEC3 MUX",
-		"SpkrLeft IN", "WSA_SPK1 OUT",
 		"TX SWR_INPUT", "WCD_TX_OUTPUT",
 		"VA SWR_INPUT", "VA_SWR_CLK",
 		"VA SWR_INPUT", "WCD_TX_OUTPUT",
@@ -132,17 +183,19 @@
 		"VA_AIF2 CAP", "VA_SWR_CLK",
 		"VA_AIF3 CAP", "VA_SWR_CLK";
 	asoc-codec  = <&stub_codec>, <&lpass_cdc>, <&swr_haptics>,
-			<&wcd939x_codec>, <&wsa884x_0220>;
+			<&wcd939x_codec>;
 	asoc-codec-names = "msm-stub-codec.1", "lpass-cdc","swr-haptics",
-			"wcd939x_codec", "wsa-codec1";
+			"wcd939x_codec";
 	qcom,ext-disp-audio-rx = <1>;
-	qcom,wsa-max-devs = <1>;
+	qcom,wsa-max-devs = <0>;
 	qcom,wcd-disable-legacy-surge;
 	wcd939x-i2c-handle = <&wcd_usbss>;
 	qcom,msm-mbhc-usbc-audio-supported = <1>;
 	qcom,msm-mbhc-hphl-swh = <0>;
 	qcom,msm-mbhc-gnd-swh = <0>;
-	qcom,msm-mbhc-hs-mic-max-threshold-mv = <1670>;
+	qcom,msm-mbhc-hs-mic-max-threshold-mv = <2520>;
+	qcom,mi2s-audio-intf = <1>;
+	qcom,sec-mi2s-gpios = <&cdc_sec_mi2s_gpios>;
 };
 
 

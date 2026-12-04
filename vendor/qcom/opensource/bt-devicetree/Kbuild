@@ -8,8 +8,12 @@ dtbo-y += tuna-kiwi-bt.dtbo
 endif
 
 ifeq ($(CONFIG_ARCH_KERA), y)
+ifeq ($(CONFIG_NOTHING_IS_FROGGERPRO), y)
+dtbo-y += kera-qca6750-bt_froggerpro.dtbo
+else
 dtbo-y += kera-qca6750-bt.dtbo
 dtbo-y += kera-wcn7750-bt.dtbo
+endif
 endif
 
 ifeq ($(CONFIG_ARCH_SUN), y)

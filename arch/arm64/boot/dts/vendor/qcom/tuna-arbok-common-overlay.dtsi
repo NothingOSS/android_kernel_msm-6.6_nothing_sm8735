@@ -1,0 +1,11 @@
+&soc {
+	bootloader_log {
+		compatible = "nothing,bootloader_log";
+		memory-region = <&uefi_log_mem>;
+	};
+
+	nothing_secure_element {
+		compatible = "nothing,secure_element";
+		oem_sec_boot_addr = <0x221c8cf0>;
+	};
+};

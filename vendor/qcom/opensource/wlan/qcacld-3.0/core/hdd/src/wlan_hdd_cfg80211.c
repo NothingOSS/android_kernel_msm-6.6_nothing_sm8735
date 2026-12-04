@@ -11601,14 +11601,20 @@ static int hdd_config_latency_level(struct wlan_hdd_link_info *link_info,
 	if (!hdd_is_wlm_latency_manager_supported(hdd_ctx))
 		return -ENOTSUPP;
 
+    wma_set_oem_latency_flags(0x0);
 	latency_level = nla_get_u16(attr);
 	switch (latency_level) {
 	case QCA_WLAN_VENDOR_ATTR_CONFIG_LATENCY_LEVEL_NORMAL:
 	case QCA_WLAN_VENDOR_ATTR_CONFIG_LATENCY_LEVEL_XR:
-	case QCA_WLAN_VENDOR_ATTR_CONFIG_LATENCY_LEVEL_LOW:
-	case QCA_WLAN_VENDOR_ATTR_CONFIG_LATENCY_LEVEL_ULTRALOW:
+    case QCA_WLAN_VENDOR_ATTR_CONFIG_LATENCY_LEVEL_LOW:
+        break;
+    case QCA_WLAN_VENDOR_ATTR_CONFIG_LATENCY_LEVEL_ULTRALOW:
+        wma_set_oem_latency_flags(0x3);
 		/* valid values */
 		break;
+    case QCA_WLAN_VENDOR_ATTR_CONFIG_LATENCY_LEVEL_NT_ULTRALOW:
+        latency_level -= 1;
+        break;
 	default:
 		hdd_err("Invalid value %u", latency_level);
 		return -EINVAL;
@@ -17155,6 +17161,9 @@ __wlan_hdd_cfg80211_set_ns_offload(struct wiphy *wiphy,
 	struct wlan_objmgr_vdev *vdev;
 
 	hdd_enter_dev(wdev->netdev);
+
+	flush_work(&adapter->ipv4_notifier_work);
+	hdd_adapter_flush_ipv6_notifier_work(adapter);
 
 	if (QDF_GLOBAL_FTM_MODE == hdd_get_conparam()) {
 		hdd_err("Command not allowed in FTM mode");
@@ -31979,6 +31988,7 @@ static int __wlan_hdd_cfg80211_set_chainmask(struct wiphy *wiphy,
 	struct dev_set_param setparam[MAX_PDEV_TXRX_PARAMS] = {};
 	uint8_t index = 0;
 	uint8_t ll_lt_sap_vdev_id;
+	tp_wma_handle wma;
 
 	ret = wlan_hdd_validate_context(hdd_ctx);
 	if (ret)
@@ -32031,10 +32041,20 @@ static int __wlan_hdd_cfg80211_set_chainmask(struct wiphy *wiphy,
 	ret = wma_send_multi_pdev_vdev_set_params(MLME_PDEV_SETPARAM,
 						  WMI_PDEV_ID_SOC, setparam,
 						  index);
-	if (QDF_IS_STATUS_ERROR(ret))
+	if (QDF_IS_STATUS_ERROR(ret)) {
 		hdd_err("failed to send TX, RX chain mask params");
+		return qdf_status_to_os_return(ret);
+	}
 
-	return ret;
+	wma = cds_get_context(QDF_MODULE_ID_WMA);
+	if (!wma) {
+		hdd_err("invalid wma");
+		return -EINVAL;
+	}
+	wma->pdevconfig.txchainmask = tx_mask;
+	wma->pdevconfig.rxchainmask = rx_mask;
+
+	return 0;
 }
 
 static int wlan_hdd_cfg80211_set_chainmask(struct wiphy *wiphy,

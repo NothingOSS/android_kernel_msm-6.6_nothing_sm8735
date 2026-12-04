@@ -163,6 +163,11 @@ struct cam_sensor_ctrl_t {
 	bool                           is_res_info_updated;
 	uint64_t                       last_applied_done_timestamp;
 	bool                           hw_no_ops;
+    uint32_t                       extern_slave_addr;
+    uint32_t                       extern_reg_addr;
+    uint32_t                       extern_expected_data;
+    uint8_t                        extern_data_type;
+    uint8_t                        extern_addr_type;
 	struct list_head               read_buf_list;
 	struct mutex                   read_buf_lock;
 };

@@ -420,6 +420,9 @@ enum {
 	LOAD_BOOST,
 	REDUCE_AFFINITY,
 	MPAM_PART_ID,
+#if IS_ENABLED(CONFIG_NOTHING_PERFORMANCE_FEATURE_WALT)
+	NT_PER_TASK_BOOST,
+#endif
 };
 
 static int sched_task_handler(struct ctl_table *table, int write,
@@ -472,6 +475,11 @@ static int sched_task_handler(struct ctl_table *table, int write,
 				div64_ul(wts->boost_period,
 					 1000000UL);
 			break;
+#if IS_ENABLED(CONFIG_NOTHING_PERFORMANCE_FEATURE_WALT)
+		case NT_PER_TASK_BOOST:
+			pid_and_val[1] = wts->nt_boost;
+			break;
+#endif
 		case LOW_LATENCY:
 			pid_and_val[1] = !!(wts->low_latency &
 					 WALT_LOW_LATENCY_PROCFS_BIT);
@@ -541,6 +549,10 @@ static int sched_task_handler(struct ctl_table *table, int write,
 		wts->boost = val;
 		if (val == 0)
 			wts->boost_period = 0;
+#if IS_ENABLED(CONFIG_NOTHING_PERFORMANCE_FEATURE_WALT)
+		wts->ori_boost = val;
+		wts->boost = wts->nt_boost ? wts->nt_boost : wts->boost;
+#endif
 		break;
 	case PER_TASK_BOOST_PERIOD_MS:
 		if (wts->boost == 0 && val) {
@@ -551,6 +563,16 @@ static int sched_task_handler(struct ctl_table *table, int write,
 		wts->boost_period = (u64)val * 1000 * 1000;
 		wts->boost_expires = sched_clock() + wts->boost_period;
 		break;
+#if IS_ENABLED(CONFIG_NOTHING_PERFORMANCE_FEATURE_WALT)
+	case NT_PER_TASK_BOOST:
+		if (val < TASK_BOOST_NONE || val >= TASK_BOOST_END) {
+			ret = -EINVAL;
+			goto put_task;
+		}
+		wts->nt_boost = val;
+		wts->boost = wts->nt_boost;
+		break;
+#endif
 	case LOW_LATENCY:
 		if (val)
 			wts->low_latency |= WALT_LOW_LATENCY_PROCFS_BIT;
@@ -1641,7 +1663,7 @@ static struct ctl_table walt_table[] = {
 		.procname       = "panic_on_walt_bug",
 		.data           = &sysctl_panic_on_walt_bug,
 		.maxlen         = sizeof(unsigned int),
-		.mode           = 0644,
+		.mode           = 0664,
 		.proc_handler   = proc_dointvec_minmax,
 		.extra1		= SYSCTL_ZERO,
 		.extra2		= SYSCTL_INT_MAX,
@@ -1704,6 +1726,15 @@ static struct ctl_table walt_table[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_task_handler,
 	},
+#if IS_ENABLED(CONFIG_NOTHING_PERFORMANCE_FEATURE_WALT)
+	{
+		.procname	= "nt_sched_per_task_boost",
+		.data		= (int *) NT_PER_TASK_BOOST,
+		.maxlen		= sizeof(unsigned int) * 2,
+		.mode		= 0666,
+		.proc_handler	= sched_task_handler,
+	},
+#endif
 	{
 		.procname	= "sched_low_latency",
 		.data		= (int *) LOW_LATENCY,

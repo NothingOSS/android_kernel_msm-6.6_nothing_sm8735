@@ -87,7 +87,6 @@ module_entry(
     ],
     deps = ["qts"],
 )
-
 #define ddk_module() for synaptics_tcm_ts
 module_entry(
     name = "synaptics_tcm_ts",

@@ -17,6 +17,8 @@
 #define VALIDATE_VOLTAGE(min, max, config_val) ((config_val) && \
 	(config_val >= min) && (config_val <= max))
 
+static DEFINE_MUTEX(cam_vio_regulator_mutex);
+
 int cam_sensor_count_elems_i3c_device_id(struct device_node *dev,
 	int *num_entries, char *sensor_id_table_str)
 {
@@ -2330,6 +2332,8 @@ int cam_sensor_core_power_up(struct cam_sensor_power_ctrl_t *ctrl,
 					seq_max_volt = soc_info->rgltr_max_volt[vreg_idx];
 				}
 
+				mutex_lock(&cam_vio_regulator_mutex);
+
 				rc =  cam_soc_util_regulator_enable(
 					soc_info->rgltr[vreg_idx],
 					soc_info->rgltr_name[vreg_idx],
@@ -2338,11 +2342,15 @@ int cam_sensor_core_power_up(struct cam_sensor_power_ctrl_t *ctrl,
 					soc_info->rgltr_op_mode[vreg_idx],
 					soc_info->rgltr_delay[vreg_idx]);
 				if (rc) {
+					mutex_unlock(&cam_vio_regulator_mutex);
 					CAM_ERR(CAM_SENSOR_UTIL,
 						"Reg Enable failed for %s",
 						soc_info->rgltr_name[vreg_idx]);
 					goto power_up_failed;
 				}
+
+				mutex_unlock(&cam_vio_regulator_mutex);
+
 				power_setting->data[0] =
 						soc_info->rgltr[vreg_idx];
 			} else {

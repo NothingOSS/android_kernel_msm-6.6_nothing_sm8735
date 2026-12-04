@@ -681,6 +681,7 @@ static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 		.ops = &msm_common_be_ops,
 		SND_SOC_DAILINK_REG(wsa_dma_tx1),
 	},
+#if 0
 	{
 		.name = LPASS_BE_WSA_CDC_DMA_TX_0,
 		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_0,
@@ -690,6 +691,7 @@ static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 		/* .no_host_mode = SND_SOC_DAI_LINK_NO_HOST, */
 		SND_SOC_DAILINK_REG(vi_feedback),
 	},
+#endif
 	{
 		.name = LPASS_BE_WSA_CDC_DMA_TX_2,
 		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_2,
@@ -1506,10 +1508,21 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev, int w
 		switch (wsa_max_devs) {
 		case MONO_SPEAKER:
 		case STEREO_SPEAKER:
-			memcpy(msm_pineapple_dai_links + total_links,
-			       msm_wsa_cdc_dma_be_dai_links,
-			       sizeof(msm_wsa_cdc_dma_be_dai_links));
-			total_links += ARRAY_SIZE(msm_wsa_cdc_dma_be_dai_links);
+			#if 0
+						memcpy(msm_pineapple_dai_links + total_links,
+							   msm_wsa_cdc_dma_be_dai_links,
+							   sizeof(msm_wsa_cdc_dma_be_dai_links));
+						total_links += ARRAY_SIZE(msm_wsa_cdc_dma_be_dai_links);
+			#else
+						rc = of_property_read_u32(dev->of_node, "qcom,wsa-max-devs", &val);
+						if (!rc && val) {
+							dev_dbg(dev, "%s: WSA support present\n", __func__);
+							memcpy(msm_pineapple_dai_links + total_links,
+								   msm_wsa_cdc_dma_be_dai_links,
+								   sizeof(msm_wsa_cdc_dma_be_dai_links));
+							total_links += ARRAY_SIZE(msm_wsa_cdc_dma_be_dai_links);
+						}
+			#endif
 			break;
 		case QUAD_SPEAKER:
 			if (of_find_property(dev->of_node,

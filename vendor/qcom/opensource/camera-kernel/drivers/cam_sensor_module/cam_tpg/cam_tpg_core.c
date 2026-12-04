@@ -448,10 +448,28 @@ static int cam_tpg_validate_cmd_descriptor(
 		return rc;
 	}
 
+	cmd_buf = (uint32_t *)generic_ptr;
 	if (cmd_desc->offset >= len_of_buff) {
 		CAM_ERR(CAM_TPG, "Buffer Offset: %d past length of buffer %zu",
 			cmd_desc->offset,
 			len_of_buff);
+		rc = -EINVAL;
+		goto end;
+	}
+
+	if ((ssize_t)cmd_desc->offset >= (len_of_buff - sizeof(struct tpg_command_header_t))) {
+		CAM_ERR(CAM_TPG,
+			"Invalid tpg cmd header size: %zu, cmd offset: %u, len of buf: %zu",
+			sizeof(struct tpg_command_header_t), cmd_desc->offset, len_of_buff);
+		rc = -EINVAL;
+		goto end;
+	}
+
+	cmd_buf += cmd_desc->offset / 4;
+	cmd_header = (struct tpg_command_header_t *)cmd_buf;
+
+	if ((ssize_t)cmd_desc->offset > (len_of_buff - cmd_header->size)) {
+		CAM_ERR(CAM_TPG, "cmd header offset mismatch");
 		rc = -EINVAL;
 		goto end;
 	}

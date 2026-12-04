@@ -15,6 +15,7 @@ mem_buf_msgq.ko
 msm_dma_iommu_mapping.ko
 qcom-pdc.ko
 dcc_v2.ko
+thermal_minidump.ko
 debug_symbol.ko
 minidump.ko
 qcom_logbuf_vendor_hooks.ko
@@ -117,5 +118,11 @@ qcom-cpufreq-thermal.ko
 gh_virt_wdt.ko
 bcl_pmic5.ko
 qcom-cpufreq-hw.ko
+nothing_writeback_kmsg.ko
+nothing_virtual_ntc.ko
+nothing_error_report.ko
+zsmalloc.ko
+zram.ko
 nvmem_qfprom.ko
 qfprom-sys.ko
+nothing_restart_handler.ko

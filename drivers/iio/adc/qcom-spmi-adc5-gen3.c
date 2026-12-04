@@ -20,6 +20,7 @@
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 #include <linux/thermal.h>
+#include <linux/thermal_minidump.h>
 #include <linux/slab.h>
 #include <linux/iio/iio.h>
 #include <linux/iio/adc/qcom-vadc-common.h>
@@ -271,6 +272,7 @@ struct adc5_chip {
 	struct work_struct		tm_err_handler_work;
 	u8				*conv_err;
 	spinlock_t			tm_lock;
+	struct minidump_data		*adc_md;
 };
 
 static int adc5_read(struct adc5_chip *adc, unsigned int sdam_index, u16 offset, u8 *data, int len)
@@ -957,9 +959,14 @@ int adc_tm_gen3_get_temp(struct thermal_zone_device *tz, int *temp)
 	if (ret < 0)
 		return ret;
 
-	return qcom_adc5_hw_scale(prop->scale_fn_type,
+	ret = qcom_adc5_hw_scale(prop->scale_fn_type,
 		prop->prescale, prop->data,
 		adc_code_volt, temp);
+
+	if (prop->chip->adc_md && prop->tzd)
+		thermal_minidump_update_data(prop->chip->adc_md,
+			prop->tzd->type, temp);
+	return ret;
 }
 
 static int adc_tm5_gen3_configure(struct adc5_channel_prop *prop)
@@ -1506,7 +1513,8 @@ struct adc5_channels {
 
 #define ADC5_CHAN_VOLT(_dname, _pre, _scale)				\
 	ADC5_CHAN(_dname, IIO_VOLTAGE,					\
-		  BIT(IIO_CHAN_INFO_PROCESSED),				\
+		  BIT(IIO_CHAN_INFO_PROCESSED)				\
+		  | BIT(IIO_CHAN_INFO_RAW),					\
 		  _pre, _scale)						\
 
 #define ADC5_CHAN_CUR(_dname, _pre, _scale)				\
@@ -1555,10 +1563,17 @@ static const struct adc5_channels adc5_chans_pmic[ADC5_MAX_CHANNEL] = {
 						SCALE_HW_CALIB_THERM_100K_PU_PM7)
 	[ADC5_GEN3_AMUX6_THM_100K_PU]	= ADC5_CHAN_TEMP("amux_thm6_pu2", 0,
 						SCALE_HW_CALIB_THERM_100K_PU_PM7)
+#if IS_ENABLED(CONFIG_NOTHING_IS_FROGGERPRO)
 	[ADC5_GEN3_AMUX1_GPIO_100K_PU]	= ADC5_CHAN_TEMP("amux1_gpio_pu2", 0,
 						SCALE_HW_CALIB_THERM_100K_PU_PM7)
 	[ADC5_GEN3_AMUX2_GPIO_100K_PU]	= ADC5_CHAN_TEMP("amux2_gpio_pu2", 0,
 						SCALE_HW_CALIB_THERM_100K_PU_PM7)
+#else
+	[ADC5_GEN3_AMUX1_GPIO_100K_PU]	= ADC5_CHAN_VOLT("amux1_gpio_pu2", 0,
+						SCALE_HW_CALIB_DEFAULT)
+	[ADC5_GEN3_AMUX2_GPIO_100K_PU]	= ADC5_CHAN_VOLT("amux2_gpio_pu2", 0,
+						SCALE_HW_CALIB_DEFAULT)
+#endif
 	[ADC5_GEN3_AMUX3_GPIO_100K_PU]	= ADC5_CHAN_TEMP("amux3_gpio_pu2", 0,
 						SCALE_HW_CALIB_THERM_100K_PU_PM7)
 	[ADC5_GEN3_AMUX4_GPIO_100K_PU]	= ADC5_CHAN_TEMP("amux4_gpio_pu2", 0,
@@ -1970,7 +1985,7 @@ static int adc5_gen3_probe(struct platform_device *pdev)
 	ret = adc_tm_register_tzd(adc);
 	if (ret < 0)
 		goto fail;
-
+	adc->adc_md = thermal_minidump_register("adc5_gen3");
 	if (adc->n_tm_channels) {
 		INIT_WORK(&adc->tm_handler_work, tm_handler_work);
 		INIT_WORK(&adc->tm_err_handler_work, tm_err_handler_work);
@@ -2041,6 +2056,8 @@ static int adc5_gen3_exit(struct platform_device *pdev)
 	list_del(&adc->list);
 
 	ipc_log_context_destroy(adc->ipc_log);
+
+	thermal_minidump_unregister(adc->adc_md);
 
 	return 0;
 }

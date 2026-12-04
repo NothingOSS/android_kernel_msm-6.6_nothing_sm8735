@@ -442,6 +442,18 @@ int cam_packet_util_process_patches(struct cam_packet *packet,
 			patch_desc[i].dst_offset);
 		temp += patch_desc[i].src_offset;
 
+		if (!temp) {
+			CAM_ERR(CAM_UTIL,
+				"Reject zero IOVA before patch req %llu patch[%d] dst_hdl 0x%x dst_off 0x%x src_hdl 0x%x src_off 0x%x",
+				packet->header.request_id, i,
+				patch_desc[i].dst_buf_hdl,
+				patch_desc[i].dst_offset,
+				patch_desc[i].src_buf_hdl,
+				patch_desc[i].src_offset);
+			cam_mem_put_cpu_buf((int32_t)patch_desc[i].dst_buf_hdl);
+			return -EINVAL;
+		}
+
 		if (exp_mem && cam_smmu_is_expanded_memory()) {
 			if ((flags & CAM_MEM_FLAG_HW_SHARED_ACCESS) ||
 				(flags & CAM_MEM_FLAG_CMD_BUF_TYPE)) {
@@ -456,6 +468,21 @@ int cam_packet_util_process_patches(struct cam_packet *packet,
 			}
 		} else {
 			*dst_cpu_addr = temp;
+		}
+
+		if (!(*dst_cpu_addr)) {
+			CAM_ERR(CAM_UTIL,
+				"Reject zero patched addr req %llu patch[%d] dst_hdl 0x%x dst_off 0x%x src_hdl 0x%x src_off 0x%x base_iova 0x%llx final_iova 0x%llx flags 0x%x exp_mem %d",
+				packet->header.request_id, i,
+				patch_desc[i].dst_buf_hdl,
+				patch_desc[i].dst_offset,
+				patch_desc[i].src_buf_hdl,
+				patch_desc[i].src_offset,
+				(unsigned long long)iova_addr,
+				(unsigned long long)temp,
+				flags, exp_mem);
+			cam_mem_put_cpu_buf((int32_t)patch_desc[i].dst_buf_hdl);
+			return -EINVAL;
 		}
 
 		CAM_DBG(CAM_UTIL,

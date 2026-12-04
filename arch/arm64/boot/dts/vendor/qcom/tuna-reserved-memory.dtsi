@@ -198,9 +198,9 @@
 		reg = <0x0 0x99d80000 0x0 0x80000>;
 	};
 
-	adspslpi_mem: adspslpi_region@99e00000 {
+	adspslpi_mem: adspslpi_region@0x99e00000 {
 		no-map;
-		reg = <0x0 0x99e00000 0x0 0x3200000>;
+		reg = <0x0 0x99e00000 0x0 0x5a80000>;
 	};
 
 	wlan_msa_mem: wlan_msa_region@a6400000 {

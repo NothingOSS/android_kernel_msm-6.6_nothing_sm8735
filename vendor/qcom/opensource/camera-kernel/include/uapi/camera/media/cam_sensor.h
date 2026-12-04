@@ -578,6 +578,11 @@ struct cam_cmd_probe_v2 {
 	__u32    logical_camera_id;
 	char     sensor_name[CAM_SENSOR_NAME_MAX_SIZE];
 	__u32    reserved[4];
+	__u32    extern_slave_addr;
+	__u32    extern_reg_addr;
+	__u32    extern_expected_data;
+	__u8     extern_data_type;
+	__u8     extern_addr_type;
 } __attribute__((packed));
 
 /**

@@ -23,40 +23,136 @@
 #include <linux/soc/qcom/qti_pmic_glink.h>
 #include <linux/soc/qcom/battery_charger.h>
 #include <linux/soc/qcom/panel_event_notifier.h>
+#include <linux/jiffies.h>
+#ifndef NT_EDIT
+#define NT_EDIT
+#endif
+#ifdef NT_EDIT
+#include <linux/proc_fs.h>
+#include <linux/seq_file.h>
+#include <linux/slab.h>
+#include <linux/ctype.h>
+#define BC_SET_DEBUG_PARAM_REQ        0x46
+#define OEM_GET_LOG_BUFFER            0x0050
+#define OEM_GET_REGISTER_BUFFER       0x0051
+#define OEM_CHARGE_ABNORMAL           0x0052
+#define READ_LOG_BUFFER_SIZE_MAX      128
+#define READ_REGISTER_BUFFER_SIZE_MAX 612
+#define WAIT_ADSP_INIT_DONE_1S        20
+#define BATTERY_MAX_CURRENT           9000000
+#define BATTERY_MAX_CURRENT_2         10000000
+#define CHG_DATA_ID_DEF_VAL           7
+#define NT_GLINK_ABNORMAL_MAX_TIMES	30
 
-#define MSG_OWNER_BC			32778
-#define MSG_TYPE_REQ_RESP		1
-#define MSG_TYPE_NOTIFY			2
+#define DEV_CHEMISTRY_09   0x90
+#define DEV_CHEMISTRY_09A  0x91
+
+#define SHUTDOWN_THRESHOLD_09_MV   2900
+#define SHUTDOWN_THRESHOLD_09A_MV  3100
+#endif
+
+#define MSG_OWNER_BC                 32778
+#define MSG_TYPE_REQ_RESP            1
+#define MSG_TYPE_NOTIFY              2
 
 /* opcode for battery charger */
-#define BC_SET_NOTIFY_REQ		0x04
-#define BC_DISABLE_NOTIFY_REQ		0x05
-#define BC_NOTIFY_IND			0x07
-#define BC_BATTERY_STATUS_GET		0x30
-#define BC_BATTERY_STATUS_SET		0x31
-#define BC_USB_STATUS_GET		0x32
-#define BC_USB_STATUS_SET		0x33
-#define BC_WLS_STATUS_GET		0x34
-#define BC_WLS_STATUS_SET		0x35
-#define BC_SHIP_MODE_REQ_SET		0x36
-#define BC_WLS_FW_CHECK_UPDATE		0x40
-#define BC_WLS_FW_PUSH_BUF_REQ		0x41
-#define BC_WLS_FW_UPDATE_STATUS_RESP	0x42
-#define BC_WLS_FW_PUSH_BUF_RESP		0x43
-#define BC_WLS_FW_GET_VERSION		0x44
-#define BC_SHUTDOWN_NOTIFY		0x47
-#define BC_CHG_CTRL_LIMIT_EN		0x48
-#define BC_HBOOST_VMAX_CLAMP_NOTIFY	0x79
-#define BC_GENERIC_NOTIFY		0x80
-
+#define BC_SET_NOTIFY_REQ             0x04
+#define BC_DISABLE_NOTIFY_REQ         0x05
+#define BC_NOTIFY_IND                 0x07
+#define BC_BATTERY_STATUS_GET         0x30
+#define BC_BATTERY_STATUS_SET         0x31
+#define BC_USB_STATUS_GET             0x32
+#define BC_USB_STATUS_SET             0x33
+#define BC_WLS_STATUS_GET             0x34
+#define BC_WLS_STATUS_SET             0x35
+#define BC_SHIP_MODE_REQ_SET          0x36
+#define BC_WLS_FW_CHECK_UPDATE        0x40
+#define BC_WLS_FW_PUSH_BUF_REQ        0x41
+#define BC_WLS_FW_UPDATE_STATUS_RESP  0x42
+#define BC_WLS_FW_PUSH_BUF_RESP       0x43
+#define BC_WLS_FW_GET_VERSION         0x44
+#define BC_SHUTDOWN_NOTIFY            0x47
+#define BC_CHG_CTRL_LIMIT_EN		  0x48
+#define BC_HBOOST_VMAX_CLAMP_NOTIFY	  0x79
+#define BC_GENERIC_NOTIFY             0x80
 /* Generic definitions */
-#define MAX_STR_LEN			128
-#define BC_WAIT_TIME_MS			1000
-#define WLS_FW_PREPARE_TIME_MS		1000
-#define WLS_FW_WAIT_TIME_MS		500
-#define WLS_FW_UPDATE_TIME_MS		1000
-#define WLS_FW_BUF_SIZE			128
-#define DEFAULT_RESTRICT_FCC_UA		1000000
+#define MAX_STR_LEN	                  128
+#define BC_WAIT_TIME_MS               1000
+#define WLS_FW_PREPARE_TIME_MS        1000
+#define WLS_FW_WAIT_TIME_MS           500
+#define WLS_FW_UPDATE_TIME_MS         1000
+#define WLS_FW_BUF_SIZE               128
+#define DEFAULT_RESTRICT_FCC_UA       1000000
+#ifdef NT_EDIT
+#define NT_GET_CHARGE_KEY_INFO      1
+#define KEY_INFO_COUNT			5
+enum nt_notify_finish_type {
+        NT_NOTIFY_NOT_FINISH = 0,
+        NT_NOTIFY_FINISH = 1,
+};
+enum nt_notify_count_times {
+        NT_NOTIFY_COUNT_START = 0,
+        NT_NOTIFY_COUNT_END = 2,
+};
+
+enum nt_chg_data_type {
+        NT_CHG_USB_TEMP = 1,
+};
+enum battman_debug_param_type_e{
+  BC_DEBUG_PARAM_SET_ICL = 0,
+  BC_DEBUG_PARAM_SUSPEND_USB,
+  BC_DEBUG_PARAM_SMB_SETTING,
+  BC_DEBUG_PARAM_CHG_TEMP_OVR,
+  BC_DEBUG_PARAM_SET_MAIN_TEMP,
+  BC_DEBUG_PARAM_SET_SMB_TEMP,
+  BC_DEBUG_PARAM_WLS_TX_SOURCE,
+  BC_DEBUG_PARAM_EN_OPT_MTC_CHG,
+  BC_DEBUG_PARAM_USB_OTG_SOURCE,
+  BC_DEBUG_PARAM_WLS_TX_DIE_TEMP_TH,
+  BC_DEBUG_PARAM_WLS_RX_DIE_TEMP_TH,
+  BC_DEBUG_PARAM_ICM_PT_OVR,
+  BC_DEBUG_PARAM_UFCS_SUPPORT,
+  BC_DEBUG_PARAM_AUTH_TEST,
+  BC_DEBUG_PARAM_AUTH_RID,
+  BC_DEBUG_PARAM_AUTH_ADC,
+  BC_DEBUG_PARAM_AUTH_ECC,
+  BC_DEBUG_PARAM_IDT_REG_DUMP,
+  BC_DEBUG_PARAM_IDT_FW_UPDATE,
+  BC_DEBUG_PARAM_EN_CDP_PORT_ICL,
+  BC_DEBUG_PARAM_AGING_TEST,
+  BC_DEBUG_PARAM_MAX
+};
+
+enum nt_charge_abnormal_type {
+		NT_NOTIFY_NORMAL	 = 0,
+		NT_NOTIFY_USB_TEMP_ABNORMAL  =          1 << 0,
+		NT_NOTIFY_CHARGER_OVER_VOL   =          1 << 1,
+		NT_NOTIFY_CHARGER_LOW_VOL    =          1 << 2,
+		NT_NOTIFY_BAT_OVER_TEMP      =          1 << 3,
+		NT_NOTIFY_BAT_LOW_TEMP       =          1 << 4,
+		NT_NOTIFY_BAT_NOT_CONNECT    =          1 << 5,
+		NT_NOTIFY_BAT_OVER_VOL       =          1 << 6,
+		NT_NOTIFY_BAT_FULL           =          1 << 7,
+		NT_NOTIFY_CHGING_CURRENT     =          1 << 8,
+		NT_NOTIFY_CHGING_OVERTIME    =          1 << 9,
+		NT_NOTIFY_BAT_FULL_PRE_HIGH_TEMP =      1 << 10,
+		NT_NOTIFY_BAT_FULL_PRE_LOW_TEMP  =      1 << 11,
+		NT_NOTIFY_BAT_FULL_THIRD_BATTERY     =  1 << 12,
+		NT_NOTIFY_CHARGE_PUMP_ERR            =  1 << 13,
+		NT_NOTIFY_WLS_TX_FOD_ERR_CODE2 =  1 << 14,
+		NT_NOTIFY_BAT_SOC_ZERO_ERR =  1 << 15,
+		NT_NOTIFY_SHORT_C_BAT_DYNAMIC_ERR_CODE4 = 1 << 16,
+		NT_NOTIFY_SHORT_C_BAT_DYNAMIC_ERR_CODE5 = 1 << 17,
+		NT_NOTIFY_CHARGER_TERMINAL   =          1 << 18,
+		NT_NOTIFY_GAUGE_I2C_ERR      =          1 << 19,
+};
+#endif
+
+enum usb_connector_type {
+	USB_CONNECTOR_TYPE_TYPEC,
+	USB_CONNECTOR_TYPE_MICRO_USB,
+};
+
 
 enum psy_type {
 	PSY_TYPE_BATTERY,
@@ -101,6 +197,23 @@ enum battery_property_id {
 	BATT_CHG_CTRL_END_THR,
 	BATT_CURR_AVG,
 	BATT_PARALLEL_CELL_COUNT,
+#ifdef NT_EDIT
+	BATT_CHEMICAL_ID,
+	BATT_FG_RESET,
+	BATT_TERMINATE_VOLTAGE,
+	BATT_VOLTAGE_ADC,
+	BATT_FAKE_IBAT,
+	BATT_FAKE_VBAT,
+	BATT_FAKE_TBAT,
+	BATT_FAKE_TUSB,
+	BATT_FAKE_SOC,
+	BATT_FAKE_CYCLECOUNT,
+	BATT_NT_QMAX,
+	BATT_SHUT_DOWN,
+	BATT_ID,
+	BATT_UI_SOC,
+	BATT_CHEMISTRY,
+#endif
 	BATT_PROP_MAX,
 };
 
@@ -118,6 +231,27 @@ enum usb_property_id {
 	USB_TEMP,
 	USB_REAL_TYPE,
 	USB_TYPEC_COMPLIANT,
+#ifdef NT_EDIT
+	NT_CHARGE_PUMP_ENABLE,
+	NT_CC_ORIENTATION,
+	NT_CHARGE_ENABLE,
+	NT_SCENARIO_FCC,
+	USB_CHARGE_POWER_MAX_POWER,
+	NT_EXIST_CHARGE_PUMP,
+	NT_EXIST_CHARGE_BUCK,
+	USB_EXIST_CHARGE_WLS,
+	NT_OTG_ENABLE,
+	NT_CHARGE_BUCK_ENABLE,
+	NT_GET_CHIP_REG,
+	NT_CHG_PARAM,
+	NT_CHG_KEY_INFO,
+	NT_ADP_POWER,
+	USB_BAT_MANUFACTURE_DATE,
+	NT_IBUSMAX_MA,
+	USB_TEMP_GPIO,
+	NT_ENABLE_AGING_TEST,
+	NT_GET_BUCK_REG,
+#endif
 	USB_SCOPE,
 	USB_CONNECTOR_TYPE,
 	F_ACTIVE,
@@ -136,6 +270,17 @@ enum wireless_property_id {
 	WLS_INPUT_CURR_LIMIT,
 	WLS_ADAP_TYPE,
 	WLS_CONN_TEMP,
+#ifdef NT_EDIT
+	WLS_VOLT_TX,
+	WLS_CURR_TX,
+	WLS_REG,
+	WLS_DATA,
+	WLS_REVERSE_STATUS,
+	WLS_REVERSE_FOD,
+	WLS_EN,
+	WLS_CP_REG,
+	WLS_CP_DATA,
+#endif
 	WLS_PROP_MAX,
 };
 
@@ -144,7 +289,21 @@ enum {
 	QTI_POWER_SUPPLY_USB_TYPE_HVDCP_3,
 	QTI_POWER_SUPPLY_USB_TYPE_HVDCP_3P5,
 };
+#ifdef NT_EDIT
+static int key_info_num = 0;
 
+static int usb_temp_type[7] = {1,2,3,4,5,6,7};
+static int param[10] = {0,0,0,0,0,0,0,0,0,0};
+struct nt_proc {
+	char *name;
+	struct proc_ops fops;
+};
+struct battman_set_debug_param_req_msg {
+	struct pmic_glink_hdr	hdr;
+	u32 debug_param_property_id;
+	u32 data;
+};
+#endif
 struct battery_charger_set_notify_msg {
 	struct pmic_glink_hdr	hdr;
 	u32			battery_id;
@@ -158,6 +317,20 @@ struct battery_charger_notify_msg {
 	u32			notification;
 };
 
+struct battman_get_logs_resp {
+	struct pmic_glink_hdr	hdr;
+	char read_buffer[READ_LOG_BUFFER_SIZE_MAX];
+};
+
+struct battman_get_registers_resp {
+	struct pmic_glink_hdr	hdr;
+	char read_buffer[READ_REGISTER_BUFFER_SIZE_MAX];
+};
+
+struct battman_abnormal_resp {
+	struct pmic_glink_hdr	hdr;
+	int value;
+};
 struct battery_charger_req_msg {
 	struct pmic_glink_hdr	hdr;
 	u32			battery_id;
@@ -194,6 +367,10 @@ struct wireless_fw_push_buf_req {
 	struct pmic_glink_hdr	hdr;
 	u8			buf[WLS_FW_BUF_SIZE];
 	u32			fw_chunk_id;
+	u32			fw_size;
+	u32			chunk_size;
+	u32			chunk_total;
+	u32			fw_checksum;
 };
 
 struct wireless_fw_push_buf_resp {
@@ -258,6 +435,21 @@ struct battery_chg_dev {
 	struct work_struct		subsys_up_work;
 	struct work_struct		usb_type_work;
 	struct work_struct		battery_check_work;
+#ifdef NT_EDIT
+	struct work_struct		nt_update_event;
+	struct delayed_work 	nt_update_status_work;
+	struct wakeup_source *chg_wake;
+	int nt_abnormal_status_val;
+	int notify_usbtemp_flag;
+	int notify_usbinovp_flag;
+	int notify_usbtemp_count;
+	int notify_usbinovp_count;
+	bool				nt_need_update;
+	bool				nt_usb_temp_abnormal;
+	bool				nt_charge_pump_abnormal;
+	bool				nt_charge_full_temp_abnormal;
+	u32				is_aging_test;
+#endif
 	int				fake_soc;
 	bool				block_tx;
 	bool				ship_mode_en;
@@ -281,6 +473,13 @@ struct battery_chg_dev {
 	bool				initialized;
 	bool				notify_en;
 	bool				error_prop;
+#ifdef NT_EDIT
+	u32				chg_data_id;
+	u32				low_power_off_soc0_vbat;
+	u32				nt_ui_soc;
+	u32				glink_abnormal_cnt;
+#endif
+
 };
 
 static const int battery_prop_map[BATT_PROP_MAX] = {
@@ -320,6 +519,7 @@ static const int usb_prop_map[USB_PROP_MAX] = {
 	[USB_INPUT_CURR_LIMIT]	= POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
 	[USB_ADAP_TYPE]		= POWER_SUPPLY_PROP_USB_TYPE,
 	[USB_TEMP]		= POWER_SUPPLY_PROP_TEMP,
+	[USB_SCOPE]		= POWER_SUPPLY_PROP_SCOPE,
 };
 
 static const int wls_prop_map[WLS_PROP_MAX] = {
@@ -335,7 +535,12 @@ static const int wls_prop_map[WLS_PROP_MAX] = {
 /* Standard usb_type definitions similar to power_supply_sysfs.c */
 static const char * const power_supply_usb_type_text[] = {
 	"Unknown", "SDP", "DCP", "CDP", "ACA", "C",
+#ifdef NT_EDIT
+	"PD", "PD_DRP", "PD_PPS", "BrickID", "UFCS", "WLS"
+#else
 	"PD", "PD_DRP", "PD_PPS", "BrickID"
+#endif
+
 };
 
 /* Custom usb_type definitions */
@@ -347,6 +552,7 @@ static const char * const qc_power_supply_usb_type_text[] = {
 static const char * const qc_power_supply_wls_type_text[] = {
 	"Unknown", "BPP", "EPP", "HPP"
 };
+static struct battman_get_registers_resp g_get_registers_resp_msg = {0};
 
 static RAW_NOTIFIER_HEAD(hboost_notifier);
 
@@ -391,11 +597,24 @@ static int battery_chg_fw_write(struct battery_chg_dev *bcdev, void *data,
 	return rc;
 }
 
+#ifdef NT_EDIT
+static int nt_test_params = 0;
+module_param(nt_test_params, int, 0644);
+#endif
+
 static int battery_chg_write(struct battery_chg_dev *bcdev, void *data,
 				int len)
 {
 	int rc;
-
+#ifdef NT_EDIT
+	char *envp_err[] = {
+		"MODULE=adsp",
+		"PD=charger",
+		"REASON=restart",
+		NULL
+	};
+	bool is_need_send_uevent = false;
+#endif
 	/*
 	 * When the subsystem goes down, it's better to return the last
 	 * known values until it comes back up. Hence, return 0 so that
@@ -422,9 +641,28 @@ static int battery_chg_write(struct battery_chg_dev *bcdev, void *data,
 					msecs_to_jiffies(BC_WAIT_TIME_MS));
 		if (!rc) {
 			pr_err("Error, timed out sending message\n");
+#ifdef NT_EDIT
+			bcdev->glink_abnormal_cnt++;
+			if (bcdev->glink_abnormal_cnt >= NT_GLINK_ABNORMAL_MAX_TIMES) {
+				bcdev->glink_abnormal_cnt = NT_GLINK_ABNORMAL_MAX_TIMES;
+				is_need_send_uevent = true;
+			}
+#endif
 			mutex_unlock(&bcdev->rw_lock);
+#ifdef NT_EDIT
+			if (is_need_send_uevent) {
+				bcdev->glink_abnormal_cnt = 0;
+				kobject_uevent_env(&bcdev->psy_list[PSY_TYPE_BATTERY].psy->dev.kobj, KOBJ_CHANGE, envp_err);
+                        }
+#endif
 			return -ETIMEDOUT;
 		}
+#ifdef NT_EDIT
+		else
+		{
+			bcdev->glink_abnormal_cnt = 0;
+		}
+#endif
 		rc = 0;
 
 		/*
@@ -440,8 +678,28 @@ static int battery_chg_write(struct battery_chg_dev *bcdev, void *data,
 			rc = -ENODATA;
 		}
 	}
+#ifdef NT_EDIT
+	else
+	{
+		bcdev->glink_abnormal_cnt++;
+		if (bcdev->glink_abnormal_cnt >= NT_GLINK_ABNORMAL_MAX_TIMES) {
+			bcdev->glink_abnormal_cnt = NT_GLINK_ABNORMAL_MAX_TIMES;
+			is_need_send_uevent = true;
+		}
+	}
+	if (nt_test_params) {
+		pr_info("test mode pre is_need_send_ueven:%d，it will be set to true",is_need_send_uevent);
+		is_need_send_uevent = true;
+	}
+#endif
 	mutex_unlock(&bcdev->rw_lock);
-
+#ifdef NT_EDIT
+	if (is_need_send_uevent) {
+		bcdev->glink_abnormal_cnt = 0;
+		nt_test_params = 0;
+		kobject_uevent_env(&bcdev->psy_list[PSY_TYPE_BATTERY].psy->dev.kobj, KOBJ_CHANGE, envp_err);
+        }
+#endif
 	return rc;
 }
 
@@ -668,6 +926,11 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 				size_t len)
 {
 	struct battery_charger_resp_msg *resp_msg = data;
+#ifdef NT_EDIT
+	struct battman_get_logs_resp *get_logs_resp_msg = data;
+	struct battman_get_registers_resp *get_registers_resp_msg = data;
+	struct battman_abnormal_resp *abnormal_resp_msg = data;
+#endif
 	struct battery_model_resp_msg *model_resp_msg = data;
 	struct wireless_fw_check_resp *fw_check_msg;
 	struct wireless_fw_push_buf_resp *fw_resp_msg;
@@ -774,6 +1037,27 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 				len);
 		}
 		break;
+#ifdef NT_EDIT
+	case OEM_GET_LOG_BUFFER:
+		pr_err("adsp_to_kernel_log:%s",get_logs_resp_msg->read_buffer);
+		ack_set = true;
+		break;
+	case OEM_GET_REGISTER_BUFFER:
+		memcpy(&g_get_registers_resp_msg, get_registers_resp_msg, sizeof(g_get_registers_resp_msg));
+		pr_err("adsp_to_kernel_log:%s",get_registers_resp_msg->read_buffer);
+		ack_set = true;
+		break;
+	case OEM_CHARGE_ABNORMAL:
+		bcdev->nt_abnormal_status_val = abnormal_resp_msg->value;
+		schedule_work(&bcdev->nt_update_event);
+		pr_err("adsp_to_kernel_log: nt_abnormal_status_val = %d",abnormal_resp_msg->value);
+		ack_set = true;
+		break;
+	case BC_SET_DEBUG_PARAM_REQ:
+		pr_err("set debug param req\n");
+		ack_set = true;
+		break;
+#endif
 	default:
 		pr_err("Unknown opcode: %u\n", resp_msg->hdr.opcode);
 		break;
@@ -842,6 +1126,178 @@ static void battery_chg_update_usb_type_work(struct work_struct *work)
 		break;
 	}
 }
+#ifdef NT_EDIT
+#define LOW_BAT_THR 3400 * 1000
+#define PLUGIN_VOLTAGE 2500 * 1000
+
+static void nt_update_status_function_work(struct work_struct *work)
+{
+	struct battery_chg_dev *bcdev = container_of(work,
+					struct battery_chg_dev, nt_update_status_work.work);
+	int rc;
+	int capacity, vbat, vusbin = 0, vwls = 0,Vinput_present = 0;
+	static int	pre_capacity,Vinput_present_pre;
+	struct psy_state *pst = NULL;
+
+	if (!bcdev) {
+		pr_info("bcdev is null \n");
+		goto out;
+	}
+	pst = &bcdev->psy_list[PSY_TYPE_USB];
+	if (pst && pst->psy) {
+		rc = read_property_id(bcdev, pst, USB_VOLT_NOW);
+		vusbin = pst->prop[USB_VOLT_NOW];
+	}
+	pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	if (pst && pst->psy) {
+		rc = read_property_id(bcdev, pst, WLS_VOLT_NOW);
+		vwls = pst->prop[WLS_VOLT_NOW];
+	}
+	Vinput_present = (vwls > PLUGIN_VOLTAGE ||vusbin > PLUGIN_VOLTAGE);
+	if (Vinput_present_pre != Vinput_present) {
+		pr_info("vwls:%d,vusbin:%d\n", vwls, vusbin);
+		Vinput_present_pre = Vinput_present;
+		if (Vinput_present) {
+			if (bcdev->chg_wake) {
+				pr_info("chg_wake stay_awake\n");
+				__pm_stay_awake(bcdev->chg_wake);
+			}
+		} else {
+			if (bcdev->chg_wake) {
+				pr_err("chg_wake relax\n");
+				__pm_relax(bcdev->chg_wake);
+			}
+		}
+	}
+
+	pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	if (pst && pst->psy) {
+		rc = read_property_id(bcdev, pst, BATT_VOLT_NOW);
+		vbat = pst->prop[BATT_VOLT_NOW];
+		rc = read_property_id(bcdev, pst, BATT_CAPACITY);
+		capacity = DIV_ROUND_CLOSEST(pst->prop[BATT_CAPACITY], 100);
+		if (rc < 0)
+			pr_info("rc:%d\n", rc);
+		if ((pre_capacity != capacity) || (vbat < LOW_BAT_THR)) {
+			pr_err("capacity:%d,Vbat:%d\n", capacity, vbat);
+			if (pst && pst->psy) {
+				power_supply_changed(pst->psy);
+			}
+			pm_wakeup_dev_event(bcdev->dev, 500, true);
+		}
+		pre_capacity = capacity;
+	}
+	if(bcdev->nt_abnormal_status_val == NT_NOTIFY_NORMAL)
+	{
+		goto out;
+	}
+	read_property_id(bcdev, pst, BATT_STATUS);
+	if((pst->prop[BATT_STATUS] == POWER_SUPPLY_STATUS_CHARGING) || (pst->prop[BATT_STATUS] == POWER_SUPPLY_STATUS_FULL))
+	{
+		if(bcdev->nt_abnormal_status_val & NT_NOTIFY_CHARGER_OVER_VOL)
+		{
+			bcdev->notify_usbinovp_count++;
+			if(bcdev->notify_usbinovp_count == NT_NOTIFY_COUNT_END)
+			{
+				bcdev->notify_usbinovp_count = NT_NOTIFY_COUNT_START;
+				bcdev->nt_abnormal_status_val &= ~NT_NOTIFY_CHARGER_OVER_VOL;
+				if (pst && pst->psy) {
+					power_supply_changed(pst->psy);
+				}
+				if(bcdev->notify_usbinovp_flag == NT_NOTIFY_FINISH)
+				{
+					bcdev->notify_usbinovp_flag = NT_NOTIFY_NOT_FINISH;
+				}
+
+			}
+		}
+	} else {
+		if(bcdev->notify_usbinovp_count != NT_NOTIFY_COUNT_START)
+		{
+			bcdev->notify_usbinovp_count = NT_NOTIFY_COUNT_START;
+		}
+	}
+	if(bcdev->nt_abnormal_status_val & NT_NOTIFY_CHARGER_OVER_VOL)
+	{
+		if(bcdev->notify_usbinovp_flag == NT_NOTIFY_NOT_FINISH)
+		{
+			if (pst && pst->psy) {
+				power_supply_changed(pst->psy);
+			}
+			bcdev->notify_usbinovp_flag = NT_NOTIFY_FINISH;
+		}
+	}
+out:
+	if(key_info_num > KEY_INFO_COUNT)
+	{
+		write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],NT_CHG_KEY_INFO,NT_GET_CHARGE_KEY_INFO);
+		key_info_num = 0;
+	} else {
+		key_info_num++;
+	}
+	queue_delayed_work(system_wq, &bcdev->nt_update_status_work,
+								round_jiffies(10 * HZ));
+}
+
+static void nt_update_event_work(struct work_struct *work)
+{
+	struct psy_state *pst = NULL;
+	struct battery_chg_dev *bcdev = container_of(work,
+					struct battery_chg_dev, nt_update_event);
+	pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	if((pst->prop[BATT_STATUS] == POWER_SUPPLY_STATUS_DISCHARGING) || (pst->prop[BATT_STATUS] == POWER_SUPPLY_STATUS_NOT_CHARGING))
+	{
+		if(bcdev->nt_abnormal_status_val & NT_NOTIFY_CHARGER_OVER_VOL)
+		{
+			if(bcdev->notify_usbinovp_flag == NT_NOTIFY_NOT_FINISH)
+			{
+				bcdev->nt_need_update = true;
+				bcdev->notify_usbinovp_flag = NT_NOTIFY_FINISH;
+			}
+		}
+		if((bcdev->nt_abnormal_status_val & NT_NOTIFY_USB_TEMP_ABNORMAL) && (!(bcdev->nt_usb_temp_abnormal)))
+		{
+				bcdev->nt_usb_temp_abnormal = true;
+				bcdev->nt_need_update = true;
+		} else if((!(bcdev->nt_abnormal_status_val & NT_NOTIFY_USB_TEMP_ABNORMAL)) && (bcdev->nt_usb_temp_abnormal)){
+				bcdev->nt_usb_temp_abnormal = false;
+				bcdev->nt_need_update = true;
+		}
+	}
+	if((bcdev->nt_abnormal_status_val & NT_NOTIFY_CHARGE_PUMP_ERR) && (!(bcdev->nt_charge_pump_abnormal)))
+	{
+		bcdev->nt_charge_pump_abnormal = true;
+		bcdev->nt_need_update = true;
+	} else if((!(bcdev->nt_abnormal_status_val & NT_NOTIFY_CHARGE_PUMP_ERR)) && (bcdev->nt_charge_pump_abnormal)){
+		bcdev->nt_charge_pump_abnormal = false;
+		bcdev->nt_need_update = true;
+	}
+	if(bcdev->nt_abnormal_status_val & (NT_NOTIFY_BAT_OVER_TEMP | NT_NOTIFY_BAT_LOW_TEMP |
+		NT_NOTIFY_WLS_TX_FOD_ERR_CODE2 | NT_NOTIFY_BAT_SOC_ZERO_ERR))
+	{
+		bcdev->nt_need_update = true;
+	}
+	if((bcdev->nt_abnormal_status_val & (NT_NOTIFY_BAT_FULL_PRE_HIGH_TEMP | NT_NOTIFY_BAT_FULL_PRE_LOW_TEMP))
+						&& (!(bcdev->nt_charge_full_temp_abnormal)))
+	{
+		bcdev->nt_charge_full_temp_abnormal = true;
+		bcdev->nt_need_update = true;
+	} else if((!(bcdev->nt_abnormal_status_val & (NT_NOTIFY_BAT_FULL_PRE_HIGH_TEMP | NT_NOTIFY_BAT_FULL_PRE_LOW_TEMP)))
+						&& (bcdev->nt_charge_full_temp_abnormal)){
+		bcdev->nt_charge_full_temp_abnormal = false;
+		bcdev->nt_need_update = true;
+	}
+	if(bcdev->nt_need_update)
+	{
+		pr_err("nt_need_update:%d",bcdev->nt_need_update);
+		if (pst && pst->psy) {
+			power_supply_changed(pst->psy);
+		}
+		bcdev->nt_need_update = false;
+	}
+	return;
+}
+#endif
 
 static void battery_chg_check_status_work(struct work_struct *work)
 {
@@ -896,6 +1352,1779 @@ static void battery_chg_check_status_work(struct work_struct *work)
 	pr_emerg("Attempting kernel_power_off: Battery voltage low\n");
 	kernel_power_off();
 }
+
+int force_set_usb_icl(struct battery_chg_dev *bcdev, int val)
+{
+	int rc = 0;
+#if 0
+	struct battman_set_debug_param_req_msg req_msg = { { 0 } };
+
+	req_msg.hdr.owner = MSG_OWNER_BC;
+	req_msg.hdr.type = MSG_TYPE_REQ_RESP;
+	req_msg.hdr.opcode = BC_SET_DEBUG_PARAM_REQ;
+	req_msg.debug_param_property_id = BC_DEBUG_PARAM_AGING_TEST;
+	if (val < 0)
+		req_msg.data = UINT_MAX;
+	else
+		req_msg.data = (u32)val/1000;
+
+	rc = battery_chg_write(bcdev, &req_msg, sizeof(req_msg));
+	if (rc < 0)
+		pr_err("Failed to set icl, rc=%d\n", rc);
+	else
+		pr_err("aging_test: set icl %d mA\n", req_msg.data);
+#endif
+
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				USB_INPUT_CURR_LIMIT, val);
+	if (rc < 0)
+		pr_err("Failed to set icl, rc=%d\n", rc);
+	else
+		pr_err("aging_test: set icl %d uA\n", val);
+
+	return rc;
+}
+
+static int is_aging_test_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+
+	seq_printf(m, "is_aging_test:%d\n", bcdev->is_aging_test);
+
+	return 0;
+}
+
+static int is_aging_test_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, is_aging_test_show, pde_data(inode));
+}
+
+static ssize_t is_aging_test_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc is_aging_test states fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &bcdev->is_aging_test))
+		goto exit;
+	pr_info("write is_aging_test %d success\n", bcdev->is_aging_test);
+
+	if (!bcdev->is_aging_test)
+		force_set_usb_icl(bcdev, -1);
+
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_ENABLE_AGING_TEST, bcdev->is_aging_test);
+
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static ssize_t nt_data_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	int rc;
+	int i;
+	int param_temp[10] = {0,0,0,0,0,0,0,0,0,0};
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	if(bcdev == NULL)
+	{
+		pr_err("bcdev is NULL\n");
+		return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc nt_chg_data fail\n");
+		goto exit;
+	}
+	rc = sscanf(buf_tmp,"%d %d %d %d %d %d %d %d %d %d",&(param[0]),&(param[1]),&(param[2]),&(param[3]),&(param[4]),&(param[5]),&(param[6]),&(param[7]),&(param[8]),&(param[9]));
+	if(rc == 10)
+	{
+		if(param[0] == NT_CHG_USB_TEMP)
+		{
+			for (i = 1; i <= 7; i++)
+			{
+				param_temp[i] = param[i] + 10000*usb_temp_type[i-1] + 100000*NT_CHG_USB_TEMP;
+			}
+			rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_CHG_PARAM, param_temp[1]);
+			rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_CHG_PARAM, param_temp[2]);
+			rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_CHG_PARAM, param_temp[3]);
+			rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_CHG_PARAM, param_temp[4]);
+			rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_CHG_PARAM, param_temp[5]);
+			rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_CHG_PARAM, param_temp[6]);
+			rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_CHG_PARAM, param_temp[7]);
+		}
+	} else {
+		pr_err("nt_chg_data_write failed\n");
+	}
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int nt_data_show(struct seq_file *m, void *v)
+{
+    seq_printf(m,"%d %d %d %d %d %d %d %d %d %d\n",param[0],param[1],param[2],param[3],param[4],param[5],param[6],param[7],param[8],param[9]);
+    return 0;
+}
+
+static int nt_data_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_data_show, pde_data(inode));
+}
+
+
+static int battery_health_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+#ifdef NT_EDIT
+	unsigned long boot_time_ms = jiffies_to_msecs(jiffies);
+#endif
+	if((pst == NULL) || (bcdev == NULL))
+	{
+		return -EINVAL;
+	}
+
+	rc = read_property_id(bcdev, pst, BATT_SOH);
+	if (rc < 0)
+		return rc;
+#ifdef NT_EDIT
+	if (boot_time_ms < 60 * 1000)
+	    pr_err("read [%ld]batt_soh:%d", boot_time_ms, pst->prop[BATT_SOH]);
+#endif
+	seq_printf(m, "%d\n", pst->prop[BATT_SOH]);
+	return 0;
+}
+
+static int battery_health_open(struct inode *inode, struct file *file)
+{
+    return single_open(file, battery_health_show, pde_data(inode));
+}
+static int chg_data_id_show(struct seq_file *m, void *v)
+{
+    struct battery_chg_dev *bcdev = m->private;
+    seq_printf(m, "%d\n", bcdev->chg_data_id);
+    return 0;
+}
+
+static int chg_data_id_open(struct inode *inode, struct file *file)
+{
+    return single_open(file, chg_data_id_show, pde_data(inode));
+}
+
+static int nt_typec_cc_orientation_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, NT_CC_ORIENTATION);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[NT_CC_ORIENTATION]);
+	return 0;
+}
+static int nt_typec_cc_orientation_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_typec_cc_orientation_show, pde_data(inode));
+}
+
+static int nt_charge_pump_enable_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, NT_CHARGE_PUMP_ENABLE);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[NT_CHARGE_PUMP_ENABLE]);
+	return 0;
+}
+static int nt_charge_pump_enable_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_charge_pump_enable_show, pde_data(inode));
+}
+
+static int nt_charge_exist_pump_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, NT_EXIST_CHARGE_PUMP);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[NT_EXIST_CHARGE_PUMP]);
+	return 0;
+}
+static int nt_charge_exist_pump_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_charge_exist_pump_show, pde_data(inode));
+}
+
+static int nt_charge_exist_buck_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, NT_EXIST_CHARGE_BUCK);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[NT_EXIST_CHARGE_BUCK]);
+	return 0;
+}
+
+static int nt_charge_exist_buck_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_charge_exist_buck_show, pde_data(inode));
+}
+
+static int nt_charge_exist_wls_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, USB_EXIST_CHARGE_WLS);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[USB_EXIST_CHARGE_WLS]);
+	return 0;
+}
+
+static int nt_charge_exist_wls_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_charge_exist_wls_show, pde_data(inode));
+}
+
+static int usb_charger_en_proc_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, NT_CHARGE_ENABLE);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[NT_CHARGE_ENABLE]);
+	return 0;
+}
+static int usb_charger_en_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, usb_charger_en_proc_show, pde_data(inode));
+}
+static ssize_t usb_charger_en_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+		pr_err("bcdev is NULL\n");
+		return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc usb_charger_en fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &val))
+	{
+		pr_err("kstrtou32 fail\n");
+		goto exit;
+	}
+	pr_err("%s,val:%d", __func__, val);
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_CHARGE_ENABLE, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int fg_reset_show(struct seq_file *m, void *v)
+{
+	return 0;
+}
+
+static int fg_reset_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, fg_reset_show, pde_data(inode));
+}
+
+static ssize_t fg_reset_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+		pr_err("bcdev is NULL\n");
+		return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc fg_reset fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &val))
+	{
+		pr_err("kstrtou32 fail\n");
+		goto exit;
+	}
+	pr_err("%s,val:%d", __func__, val);
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
+				BATT_FG_RESET, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int nt_scenario_fcc_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, NT_SCENARIO_FCC);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[NT_SCENARIO_FCC]);
+	return 0;
+}
+static int scenario_fcc_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_scenario_fcc_show, pde_data(inode));
+}
+static ssize_t scenario_fcc_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+		pr_err("bcdev is NULL\n");
+		return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc scenario_fcc fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &val))
+	{
+		pr_err("kstrtou32 fail\n");
+		goto exit;
+	}
+	pr_err("%s,val:%d", __func__, val);
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_SCENARIO_FCC, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int nt_otg_enable_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, NT_OTG_ENABLE);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[NT_OTG_ENABLE]);
+	return 0;
+}
+static int nt_otg_enable_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_otg_enable_show, pde_data(inode));
+}
+static ssize_t nt_otg_enable_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+		pr_err("bcdev is NULL\n");
+		return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc nt_otg_enable fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &val))
+	{
+		pr_err("kstrtou32 fail\n");
+		goto exit;
+	}
+	pr_err("val:%d\n",val);
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+				NT_OTG_ENABLE, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int nt_charge_buck_enable_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, NT_CHARGE_BUCK_ENABLE);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[NT_CHARGE_BUCK_ENABLE]);
+	return 0;
+}
+static int nt_charge_buck_enable_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_charge_buck_enable_show, pde_data(inode));
+}
+static int charge_dump_reg_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc = 0;
+	if((pst == NULL) || (bcdev == NULL))
+		return -EINVAL;
+
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+		NT_GET_CHIP_REG, 0);
+	if (rc < 0) {
+		pr_err("write_property_id fail\n");
+		return rc;
+	}
+	msleep(200);
+	seq_printf(m, "%s\n", g_get_registers_resp_msg.read_buffer);
+	memset(&g_get_registers_resp_msg, 0, sizeof(g_get_registers_resp_msg));
+	return 0;
+}
+
+static int charge_dump_reg_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, charge_dump_reg_show, pde_data(inode));
+}
+
+static int nt_abnormal_status_proc_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	seq_printf(m, "%d\n",bcdev->nt_abnormal_status_val);
+	return 0;
+}
+
+static int nt_abnormal_status_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_abnormal_status_proc_show, pde_data(inode));
+}
+static int nt_fake_ibat_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_FAKE_IBAT);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_FAKE_IBAT]);
+	return 0;
+}
+
+static int nt_fake_ibat_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_fake_ibat_show, pde_data(inode));
+}
+
+static ssize_t nt_fake_ibat_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+        return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc nt_otg_enable fail\n");
+		goto exit;
+	}
+
+	if (kstrtoint(buf_tmp, 0, &val))
+		goto exit;
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
+				BATT_FAKE_IBAT, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+
+static int nt_fake_vbat_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_FAKE_VBAT);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_FAKE_VBAT]);
+	return 0;
+}
+
+static int nt_fake_vbat_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_fake_vbat_show, pde_data(inode));
+}
+
+static ssize_t nt_fake_vbat_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+        return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc nt_otg_enable fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &val))
+		goto exit;
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
+				BATT_FAKE_VBAT, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+
+static int nt_fake_tbat_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_FAKE_TBAT);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_FAKE_TBAT]);
+	return 0;
+}
+
+static int nt_fake_tbat_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_fake_tbat_show, pde_data(inode));
+}
+
+static ssize_t nt_fake_tbat_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+        return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc nt_otg_enable fail\n");
+		goto exit;
+	}
+
+	if (kstrtoint(buf_tmp, 0, &val))
+		goto exit;
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
+				BATT_FAKE_TBAT, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int nt_fake_tusb_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_FAKE_TUSB);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_FAKE_TUSB]);
+	return 0;
+}
+
+static int nt_fake_tusb_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_fake_tusb_show, pde_data(inode));
+}
+
+static ssize_t nt_fake_tusb_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+        return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc nt_otg_enable fail\n");
+		goto exit;
+	}
+
+	if (kstrtoint(buf_tmp, 0, &val))
+		goto exit;
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
+				BATT_FAKE_TUSB, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int nt_fake_soc_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_FAKE_SOC);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_FAKE_SOC]);
+	return 0;
+}
+
+static int nt_fake_soc_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_fake_soc_show, pde_data(inode));
+}
+
+static ssize_t nt_fake_soc_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+        return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc nt_otg_enable fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &val))
+		goto exit;
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
+				BATT_FAKE_SOC, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int nt_fake_cyclecount_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_FAKE_CYCLECOUNT);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_FAKE_CYCLECOUNT]);
+	return 0;
+}
+
+static int nt_fake_cyclecount_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_fake_cyclecount_show, pde_data(inode));
+}
+
+static ssize_t nt_fake_cyclecount_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+        return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc nt_otg_enable fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &val))
+		goto exit;
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
+				BATT_FAKE_CYCLECOUNT, val);
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+static int voltage_adc_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_VOLTAGE_ADC);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_VOLTAGE_ADC]);
+	return 0;
+}
+
+static int voltage_adc_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, voltage_adc_show, pde_data(inode));
+}
+static const char *get_usb_type_name(u32 usb_type);
+static int usb_real_type_proc_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, USB_REAL_TYPE);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%s\n", get_usb_type_name(pst->prop[USB_REAL_TYPE]));
+	return 0;
+}
+
+static int usb_real_type_proc_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, usb_real_type_proc_show, pde_data(inode));
+}
+
+static int ship_mode_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_FAKE_SOC);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", bcdev->ship_mode_en);
+	return 0;
+}
+
+static int ship_mode_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, ship_mode_show, pde_data(inode));
+}
+
+static ssize_t ship_mode_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+        return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc ship_mode fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &val))
+		goto exit;
+
+	if (val > 0)
+		bcdev->ship_mode_en = true;
+	else
+		bcdev->ship_mode_en = false;
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int usb_temp_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, USB_TEMP);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[USB_TEMP]);
+	return 0;
+}
+
+static int usb_temp_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, usb_temp_show, pde_data(inode));
+}
+
+static int usb_temp_gpio_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, USB_TEMP_GPIO);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[USB_TEMP_GPIO]);
+	return 0;
+}
+
+static int usb_temp_gpio_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, usb_temp_gpio_show, pde_data(inode));
+}
+
+static int g_shell_temp = 0;
+static int shell_temp_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+
+	if(bcdev == NULL)
+        return -EINVAL;
+
+	seq_printf(m, "%d\n", g_shell_temp);
+	return 0;
+}
+
+static int shell_temp_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, shell_temp_show, pde_data(inode));
+}
+
+static ssize_t shell_temp_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	u32 val;
+	if(bcdev == NULL)
+	{
+        return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc ship_mode fail\n");
+		goto exit;
+	}
+
+	if (kstrtou32(buf_tmp, 0, &val))
+		goto exit;
+	g_shell_temp = val;
+
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int nt_qmax_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_CHG_FULL_DESIGN);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_CHG_FULL_DESIGN]);
+	return 0;
+}
+
+static int nt_qmax_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_qmax_show, pde_data(inode));
+}
+
+static int nt_quse_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_CHG_FULL);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_CHG_FULL]);
+	return 0;
+}
+
+static int nt_quse_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_quse_show, pde_data(inode));
+}
+
+static int nt_resistance_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_RESISTANCE);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_RESISTANCE]);
+	return 0;
+}
+
+static int nt_resistance_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_resistance_show, pde_data(inode));
+}
+static int nt_adp_power_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, NT_ADP_POWER);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[NT_ADP_POWER]);
+	return 0;
+}
+
+static int nt_adp_power_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_adp_power_show, pde_data(inode));
+}
+
+static int nt_maxchargercurrent_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+	return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, USB_CURR_MAX);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[USB_CURR_MAX]);
+	return 0;
+}
+
+static int nt_maxchargervoltage_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+	return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, USB_VOLT_MAX);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[USB_VOLT_MAX]);
+	return 0;
+}
+
+static int nt_maxchargervoltage_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_maxchargervoltage_show, pde_data(inode));
+}
+
+static int nt_maxchargercurrent_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_maxchargercurrent_show, pde_data(inode));
+}
+
+static int nt_ibus_now_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+	return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, USB_CURR_NOW);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[USB_CURR_NOW]);
+	return 0;
+}
+
+static int nt_ibus_now_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_ibus_now_show, pde_data(inode));
+}
+
+static int nt_real_soc_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	int capacity = 0;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+	return -EINVAL;
+	}
+
+	rc = read_property_id(bcdev, pst, BATT_CAPACITY);
+	capacity = DIV_ROUND_CLOSEST(pst->prop[BATT_CAPACITY], 100);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", capacity);
+	return 0;
+}
+
+static int nt_real_soc_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_real_soc_show, pde_data(inode));
+}
+
+static int bat_manufacture_date_show(struct seq_file *m, void *v)
+{
+        struct battery_chg_dev *bcdev = m->private;
+        struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+        int rc;
+        if((pst == NULL) || (bcdev == NULL))
+        {
+        return -EINVAL;
+        }
+        rc = read_property_id(bcdev, pst, USB_BAT_MANUFACTURE_DATE);
+        if (rc < 0)
+                return rc;
+        seq_printf(m, "%d\n", pst->prop[USB_BAT_MANUFACTURE_DATE]);
+        return 0;
+}
+
+static int bat_manufacture_date_open(struct inode *inode, struct file *file)
+{
+        return single_open(file, bat_manufacture_date_show, pde_data(inode));
+}
+static int nt_IbusMmax_mA_show(struct seq_file *m, void *v)
+{
+        struct battery_chg_dev *bcdev = m->private;
+        struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+        int rc;
+        if((pst == NULL) || (bcdev == NULL))
+        {
+        return -EINVAL;
+        }
+        rc = read_property_id(bcdev, pst, NT_IBUSMAX_MA);
+        if (rc < 0)
+                return rc;
+        seq_printf(m, "%d\n", pst->prop[NT_IBUSMAX_MA]);
+        return 0;
+}
+static int nt_IbusMmax_mA_open(struct inode *inode, struct file *file)
+{
+        return single_open(file, nt_IbusMmax_mA_show, pde_data(inode));
+}
+
+static ssize_t nt_report_update_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+        struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+        struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+        u8 *buf_tmp = NULL;
+        int buflen = count;
+        u32 val = 0;
+
+        if((pst == NULL) || (bcdev == NULL)) {
+                pr_err("bcdev is NULL\n");
+                return -EINVAL;
+        }
+        if (buflen < 0) {
+                pr_err("proc count fail:%d\n", buflen);
+                return -EINVAL;
+        }
+
+        buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+        if (buf_tmp == NULL) {
+                pr_err("proc write buf zalloc fail\n");
+                return -ENOMEM;
+        }
+
+        if (copy_from_user(buf_tmp, buff, buflen)) {
+                pr_err("proc chg_data_id_write fail\n");
+                goto exit;
+        }
+
+        if (kstrtou32(buf_tmp, 0, &val)) {
+                pr_err("kstrtou32 fail\n");
+                goto exit;
+        }
+
+        if (val && pst->psy) {
+                power_supply_changed(pst->psy);
+                pr_err("report_update done\n");
+        }
+
+exit:
+        kfree(buf_tmp);
+        buf_tmp = NULL;
+
+        return buflen;
+}
+
+static int nt_report_update_show(struct seq_file *m, void *v)
+{
+	seq_printf(m, "%d\n", 0);
+
+	return 0;
+}
+
+static int nt_report_update_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_report_update_show, pde_data(inode));
+}
+
+static int nt_battid_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	rc = read_property_id(bcdev, pst, BATT_ID);
+	if (rc < 0)
+		return rc;
+	seq_printf(m, "%d\n", pst->prop[BATT_ID]);
+	return 0;
+}
+
+static int nt_battid_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_battid_show, pde_data(inode));
+}
+
+static int charge_exist_buck_dump_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc = 0;
+	if((pst == NULL) || (bcdev == NULL))
+		return -EINVAL;
+
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB],
+		NT_GET_BUCK_REG, 0);
+	if (rc < 0) {
+		pr_err("write_property_id fail\n");
+		return rc;
+	}
+	msleep(200);
+	seq_printf(m, "%s\n", g_get_registers_resp_msg.read_buffer);
+	memset(&g_get_registers_resp_msg, 0, sizeof(g_get_registers_resp_msg));
+	return 0;
+}
+
+static int charge_exist_buck_dump_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, charge_exist_buck_dump_show, pde_data(inode));
+}
+
+static int ui_soc_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	if(bcdev == NULL)
+	{
+                return -EINVAL;
+	}
+	seq_printf(m, "%d\n", bcdev->nt_ui_soc);
+	return 0;
+}
+static int ui_soc_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, ui_soc_show, pde_data(inode));
+}
+static ssize_t ui_soc_write(struct file *file, const char __user *buff,
+               size_t count, loff_t *ppos)
+{
+	struct battery_chg_dev *bcdev = pde_data(file_inode(file));
+	u8 *buf_tmp = NULL;
+	int buflen = count;
+	int rc = 0;
+	u32 val;
+	if(bcdev == NULL)
+	{
+		pr_err("bcdev is NULL\n");
+		return -EINVAL;
+	}
+	if (buflen < 0) {
+		pr_err("proc count fail:%d\n", buflen);
+		return -EINVAL;
+	} else {
+		buf_tmp = (u8 *)kzalloc((buflen + 1) * sizeof(u8), GFP_KERNEL);
+		if (buf_tmp == NULL) {
+			pr_err("proc write buf zalloc fail\n");
+			return -ENOMEM;
+		}
+	}
+	if (copy_from_user(buf_tmp, buff, buflen)) {
+		pr_err("proc ui_soc fail\n");
+		goto exit;
+	}
+	if (kstrtou32(buf_tmp, 0, &val))
+	{
+		pr_err("kstrtou32 fail\n");
+		goto exit;
+	}
+	if (bcdev->nt_ui_soc != val) {
+		pr_err("%s,val:%d", __func__, val);
+		rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
+				  BATT_UI_SOC, val);
+		if (rc < 0) {
+			pr_err("write_property_id fail\n");
+			goto exit;
+		}
+		bcdev->nt_ui_soc = val;
+	};
+exit:
+	kfree(buf_tmp);
+	buf_tmp = NULL;
+	return buflen;
+}
+
+static int nt_batt_chemistry_id_show(struct seq_file *m, void *v)
+{
+	struct battery_chg_dev *bcdev = m->private;
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+	if((pst == NULL) || (bcdev == NULL))
+	{
+        return -EINVAL;
+	}
+	if (0 == pst->prop[BATT_CHEMISTRY]) {
+		rc = read_property_id(bcdev, pst, BATT_CHEMISTRY);
+			if (rc < 0) {
+				pr_err("Failed to read prop BATT_CHEMISTRY, rc=%d\n",
+					rc);
+				return rc;
+			}
+	}
+	seq_printf(m, "%d\n", pst->prop[BATT_CHEMISTRY]);
+	return 0;
+}
+
+static int nt_batt_chemistry_id_show_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nt_batt_chemistry_id_show, pde_data(inode));
+}
+
+const struct nt_proc entries[] = {
+	{"battery_health",{.proc_open = battery_health_open,
+                      .proc_read = seq_read,
+                      .proc_lseek = seq_lseek,
+                      .proc_release = single_release,}
+	},
+	{"chg_data_id",{.proc_open = chg_data_id_open,
+                      .proc_read = seq_read,
+                      .proc_lseek = seq_lseek,
+                      .proc_release = single_release,}
+	},
+	{"typec_cc_orientation",{.proc_open = nt_typec_cc_orientation_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"charge_pump_enable",{.proc_open = nt_charge_pump_enable_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"charge_exist_pump",{.proc_open = nt_charge_exist_pump_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"charge_exist_buck",{.proc_open = nt_charge_exist_buck_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"charge_exist_wls",{.proc_open = nt_charge_exist_wls_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"usb_charger_en",{.proc_open = usb_charger_en_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = usb_charger_en_write,}
+	},
+	{"fg_reset",{.proc_open = fg_reset_open,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = fg_reset_write,}
+	},
+	{"scenario_fcc",{.proc_open = scenario_fcc_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = scenario_fcc_write,}
+	},
+	{"nt_otg_enable",{.proc_open = nt_otg_enable_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = nt_otg_enable_write,}
+	},
+	{"charge_buck_enable",{.proc_open = nt_charge_buck_enable_open,
+		              .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"charge_dump_reg",{.proc_open = charge_dump_reg_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"is_aging_test",{.proc_open = is_aging_test_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+					  .proc_write = is_aging_test_write,}
+	},
+	{"nt_data",{.proc_open = nt_data_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+					  .proc_write = nt_data_write,}
+	},
+	{"nt_abnormal_status",{.proc_open = nt_abnormal_status_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"nt_fake_ibat",{.proc_open = nt_fake_ibat_open,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = nt_fake_ibat_write,}
+	},
+	{"nt_fake_vbat",{.proc_open = nt_fake_vbat_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = nt_fake_vbat_write,}
+	},
+	{"nt_fake_tbat",{.proc_open = nt_fake_tbat_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = nt_fake_tbat_write,}
+	},
+	{"nt_fake_tusb",{.proc_open = nt_fake_tusb_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = nt_fake_tusb_write,}
+	},
+	{"nt_fake_soc",{.proc_open = nt_fake_soc_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = nt_fake_soc_write,}
+	},
+	{"nt_fake_cycle",{.proc_open = nt_fake_cyclecount_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = nt_fake_cyclecount_write,}
+	},
+	{"voltage_adc",{.proc_open = voltage_adc_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"usb_real_type",{.proc_open = usb_real_type_proc_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"ship_mode",{.proc_open = ship_mode_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = ship_mode_write,}
+	},
+	{"usb_temp",{.proc_open = usb_temp_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"usb_temp_gpio",{.proc_open = usb_temp_gpio_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"temp",{.proc_open = shell_temp_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = shell_temp_write,}
+	},
+	{"nt_qmax",{.proc_open = nt_qmax_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"nt_quse",{.proc_open = nt_quse_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"nt_resistance",{.proc_open = nt_resistance_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"nt_adp_power",{.proc_open = nt_adp_power_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"maxchargercurrent",{.proc_open = nt_maxchargercurrent_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"maxchargervoltage",{.proc_open = nt_maxchargervoltage_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"ibus_now",{.proc_open = nt_ibus_now_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"real_soc",{.proc_open = nt_real_soc_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"bat_manufacture_date",{.proc_open = bat_manufacture_date_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"IbusMmax_mA",{.proc_open = nt_IbusMmax_mA_open,
+                          .proc_read = seq_read,
+                          .proc_lseek = seq_lseek,
+                          .proc_release = single_release,}
+        },
+	{"report_update",{.proc_open = nt_report_update_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = nt_report_update_write,}
+	},
+	{"battid",{.proc_open = nt_battid_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"charge_exist_buck_dump",{.proc_open = charge_exist_buck_dump_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	},
+	{"ui_soc",{.proc_open = ui_soc_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,
+	                  .proc_write = ui_soc_write,}
+	},
+	{"chemical_id",{.proc_open = nt_batt_chemistry_id_show_open,
+	                  .proc_read = seq_read,
+	                  .proc_lseek = seq_lseek,
+	                  .proc_release = single_release,}
+	}
+};
 
 static void handle_notification(struct battery_chg_dev *bcdev, void *data,
 				size_t len)
@@ -1072,7 +3301,7 @@ static int usb_psy_set_icl(struct battery_chg_dev *bcdev, u32 prop_id, int val)
 		pr_err("Failed to read prop USB_ADAP_TYPE, rc=%d\n", rc);
 		return rc;
 	}
-
+#ifndef NT_EDIT
 	/* Allow this only for SDP, CDP or USB_PD and not for other charger types */
 	switch (pst->prop[USB_ADAP_TYPE]) {
 	case POWER_SUPPLY_USB_TYPE_SDP:
@@ -1083,6 +3312,10 @@ static int usb_psy_set_icl(struct battery_chg_dev *bcdev, u32 prop_id, int val)
 		bcdev->usb_icl_ua = 0;
 		return -EINVAL;
 	}
+#else
+	bcdev->usb_icl_ua = 0;
+	return 0;
+#endif
 
 	/*
 	 * Input current limit (ICL) can be set by different clients. E.g. USB
@@ -1145,6 +3378,11 @@ static int usb_psy_set_prop(struct power_supply *psy,
 
 	switch (prop) {
 	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
+#ifdef NT_EDIT
+		if(bcdev->is_aging_test)
+			rc = force_set_usb_icl(bcdev, pval->intval);
+		else
+#endif
 		rc = usb_psy_set_icl(bcdev, prop_id, pval->intval);
 		break;
 	default:
@@ -1176,6 +3414,7 @@ static enum power_supply_property usb_props[] = {
 	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
 	POWER_SUPPLY_PROP_USB_TYPE,
 	POWER_SUPPLY_PROP_TEMP,
+	POWER_SUPPLY_PROP_SCOPE,
 };
 
 static enum power_supply_usb_type usb_psy_supported_types[] = {
@@ -1373,16 +3612,24 @@ static int battery_psy_get_prop(struct power_supply *psy,
 	struct battery_chg_dev *bcdev = power_supply_get_drvdata(psy);
 	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
 	int prop_id, rc;
-
+#ifdef NT_EDIT
+	int batt_level, vbat;
+	static int low_power_off_cnt = 0;
+#endif
 	pval->intval = -ENODATA;
 
 	/*
 	 * The prop id of TIME_TO_FULL_NOW and TIME_TO_FULL_AVG is same.
 	 * So, map the prop id of TIME_TO_FULL_AVG for TIME_TO_FULL_NOW.
 	 */
-	if (prop == POWER_SUPPLY_PROP_TIME_TO_FULL_NOW)
+#ifdef NT_EDIT
+	if (prop == POWER_SUPPLY_PROP_TIME_TO_FULL_NOW) {
 		prop = POWER_SUPPLY_PROP_TIME_TO_FULL_AVG;
-
+		rc = 0;
+		pval->intval = -1;
+		return rc;
+	}
+#endif
 	prop_id = get_property_id(pst, prop);
 	if (prop_id < 0)
 		return prop_id;
@@ -1396,13 +3643,45 @@ static int battery_psy_get_prop(struct power_supply *psy,
 		pval->strval = pst->model;
 		break;
 	case POWER_SUPPLY_PROP_CAPACITY:
+#ifdef NT_EDIT
+		batt_level = DIV_ROUND_CLOSEST(pst->prop[prop_id], 100);
+		if (batt_level == 0) {
+			rc |= read_property_id(bcdev, pst, BATT_VOLT_NOW);
+			if (rc < 0)
+				pr_err("Failed to read the BATT_VOLT_NOW, rc=%d\n", rc);
+
+			vbat = pst->prop[BATT_VOLT_NOW] / 1000;
+			if (vbat > bcdev->low_power_off_soc0_vbat) {
+				batt_level = 1;
+				low_power_off_cnt = 0;
+			} else {
+				low_power_off_cnt++;
+				if (low_power_off_cnt <= 2) {
+					batt_level = 1;
+				} else {
+					batt_level = 0;
+				}
+			}
+			pr_info("batt_level:%d, vbatt:%d, cnt:%d\n", batt_level, vbat, low_power_off_cnt);
+		} else {
+			low_power_off_cnt = 0;
+		}
+		pval->intval = batt_level;
+#else
 		pval->intval = DIV_ROUND_CLOSEST(pst->prop[prop_id], 100);
+#endif
 		if (IS_ENABLED(CONFIG_QTI_PMIC_GLINK_CLIENT_DEBUG) &&
 		   (bcdev->fake_soc >= 0 && bcdev->fake_soc <= 100))
 			pval->intval = bcdev->fake_soc;
 		break;
 	case POWER_SUPPLY_PROP_TEMP:
 		pval->intval = DIV_ROUND_CLOSEST((int)pst->prop[prop_id], 10);
+		break;
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT:
+		pval->intval = bcdev->curr_thermal_level;
+		break;
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX:
+		pval->intval = bcdev->num_thermal_levels;
 		break;
 	default:
 		pval->intval = pst->prop[prop_id];
@@ -1784,6 +4063,8 @@ static ssize_t wireless_fw_version_show(const struct class *c,
 	struct wireless_fw_get_version_req req_msg = {};
 	int rc;
 
+	if (bcdev->chg_data_id == 9)
+		return scnprintf(buf, PAGE_SIZE, "%d\n", -1);
 	req_msg.hdr.owner = MSG_OWNER_BC;
 	req_msg.hdr.type = MSG_TYPE_REQ_RESP;
 	req_msg.hdr.opcode = BC_WLS_FW_GET_VERSION;
@@ -2173,6 +4454,317 @@ static ssize_t soh_show(const struct class *c,
 }
 static CLASS_ATTR_RO(soh);
 
+static ssize_t chemical_id_show(const struct class *c,
+			const struct class_attribute *attr, char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, BATT_CHEMICAL_ID);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "0X%04X\n", pst->prop[BATT_CHEMICAL_ID]);
+}
+static CLASS_ATTR_RO(chemical_id);
+
+static ssize_t terminate_voltage_show(const struct class *c,
+			const struct class_attribute *attr, char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, BATT_TERMINATE_VOLTAGE);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", pst->prop[BATT_TERMINATE_VOLTAGE]);
+}
+static CLASS_ATTR_RO(terminate_voltage);
+
+static ssize_t typec_cc_orientation_show(const struct class *c, const struct class_attribute *attr,
+			char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, NT_CC_ORIENTATION);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", pst->prop[NT_CC_ORIENTATION]);
+}
+static CLASS_ATTR_RO(typec_cc_orientation);
+
+static ssize_t charge_power_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_USB];
+	read_property_id(bcdev, pst, USB_CHARGE_POWER_MAX_POWER);
+	return scnprintf(buf, PAGE_SIZE, "%d\n", pst->prop[USB_CHARGE_POWER_MAX_POWER]);
+}
+static CLASS_ATTR_RO(charge_power);
+
+static ssize_t wls_volt_tx_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, WLS_VOLT_TX);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", pst->prop[WLS_VOLT_TX]);
+}
+static CLASS_ATTR_RO(wls_volt_tx);
+
+static ssize_t wls_curr_tx_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, WLS_CURR_TX);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", pst->prop[WLS_CURR_TX]);
+}
+static CLASS_ATTR_RO(wls_curr_tx);
+
+static ssize_t wls_reg_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, WLS_REG);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "0x%04x\n", pst->prop[WLS_REG]);
+}
+
+static ssize_t wls_reg_store(const struct class *c,
+					const struct class_attribute *attr,
+					const char *buf, size_t count)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	int rc;
+	u32 val;
+
+	if (kstrtou32(buf, 16, &val))
+		return -EINVAL;
+
+	pr_info("%s,val:%d", __func__, val);
+
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_WLS],
+				WLS_REG, val);
+	if (rc < 0)
+		return rc;
+
+	return count;
+}
+static CLASS_ATTR_RW(wls_reg);
+
+static ssize_t wls_data_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, WLS_DATA);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "0x%04x; %d\n", pst->prop[WLS_DATA], pst->prop[WLS_DATA]);
+}
+
+static ssize_t wls_data_store(const struct class *c,
+					const struct class_attribute *attr,
+					const char *buf, size_t count)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	int rc;
+	u32 val;
+
+	if (kstrtou32(buf, 0, &val))
+		return -EINVAL;
+
+	pr_info("%s,val:%d", __func__, val);
+
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_WLS],
+				WLS_DATA, val);
+	if (rc < 0)
+		return rc;
+
+	return count;
+}
+static CLASS_ATTR_RW(wls_data);
+
+static ssize_t wls_cp_reg_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, WLS_CP_REG);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "0x%04x\n", pst->prop[WLS_CP_REG]);
+}
+
+static ssize_t wls_cp_reg_store(const struct class *c,
+					const struct class_attribute *attr,
+					const char *buf, size_t count)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	int rc;
+	u32 val;
+
+	if (kstrtou32(buf, 16, &val))
+		return -EINVAL;
+	pr_info("%s,val:%d", __func__, val);
+
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_WLS],
+				WLS_CP_REG, val);
+	if (rc < 0)
+		return rc;
+
+	return count;
+}
+static CLASS_ATTR_RW(wls_cp_reg);
+
+static ssize_t wls_cp_data_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, WLS_CP_DATA);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "0x%04x; %d\n", pst->prop[WLS_CP_DATA], pst->prop[WLS_CP_DATA]);
+}
+
+static ssize_t wls_cp_data_store(const  struct class *c,
+					const struct class_attribute *attr,
+					const char *buf, size_t count)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	int rc;
+	u32 val;
+
+	if (kstrtou32(buf, 0, &val))
+		return -EINVAL;
+	pr_info("%s,val:%d", __func__, val);
+
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_WLS],
+				WLS_CP_DATA, val);
+	if (rc < 0)
+		return rc;
+
+	return count;
+}
+static CLASS_ATTR_RW(wls_cp_data);
+
+static ssize_t wls_reverse_status_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, WLS_REVERSE_STATUS);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "0x%x\n", pst->prop[WLS_REVERSE_STATUS]);
+}
+static CLASS_ATTR_RO(wls_reverse_status);
+
+static ssize_t wls_reverse_fod_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, WLS_REVERSE_FOD);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "0x%x\n", pst->prop[WLS_REVERSE_FOD]);
+}
+static CLASS_ATTR_RO(wls_reverse_fod);
+
+static ssize_t wls_en_show(const struct class *c, const struct class_attribute *attr,
+				char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_WLS];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, WLS_EN);
+	if (rc < 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "0x%x\n",  pst->prop[WLS_EN]);
+}
+
+static ssize_t wls_en_store(const struct class *c,
+					const struct class_attribute *attr,
+					const char *buf, size_t count)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						battery_class);
+	int rc;
+	u32 val;
+
+	if (kstrtou32(buf, 0, &val))
+		return -EINVAL;
+
+	pr_info("%s,val:%d", __func__, val);
+
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_WLS],
+				WLS_EN, val);
+	if (rc < 0)
+		return rc;
+
+	return count;
+}
+static CLASS_ATTR_RW(wls_en);
+
 static int battery_chg_ship_mode(struct battery_chg_dev *bcdev)
 {
 	struct battery_charger_ship_mode_req_msg msg = { { 0 } };
@@ -2261,6 +4853,19 @@ static struct attribute *battery_class_attrs[] = {
 	&class_attr_usb_typec_compliant.attr,
 	&class_attr_charge_control_en.attr,
 	&class_attr_battery_parallel_cell_count.attr,
+	&class_attr_charge_power.attr,
+	&class_attr_typec_cc_orientation.attr,
+	&class_attr_wls_volt_tx.attr,
+	&class_attr_wls_curr_tx.attr,
+	&class_attr_wls_reg.attr,
+	&class_attr_wls_data.attr,
+	&class_attr_wls_reverse_status.attr,
+	&class_attr_wls_reverse_fod.attr,
+	&class_attr_wls_en.attr,
+	&class_attr_wls_cp_reg.attr,
+	&class_attr_wls_cp_data.attr,
+	&class_attr_chemical_id.attr,
+	&class_attr_terminate_voltage.attr,
 	NULL,
 };
 ATTRIBUTE_GROUPS(battery_class);
@@ -2292,7 +4897,9 @@ static int battery_chg_parse_dt(struct battery_chg_dev *bcdev)
 	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
 	int i, rc, len;
 	u32 prev, val;
-
+#ifdef NT_EDIT
+	static bool Has_Written = false;
+#endif
 	of_property_read_string(node, "qcom,wireless-fw-name",
 				&bcdev->wls_fw_name);
 
@@ -2301,6 +4908,44 @@ static int battery_chg_parse_dt(struct battery_chg_dev *bcdev)
 
 	bcdev->ship_mode_immediate = of_property_read_bool(node, "qcom,ship-mode-immediate");
 
+#ifdef NT_EDIT
+	rc = of_property_read_u32(node, "chg_data_id",
+				&bcdev->chg_data_id);
+
+	if (rc < 0) {
+		pr_err("Failed to read prop chg_data_id, use default value\n");
+		bcdev->chg_data_id = CHG_DATA_ID_DEF_VAL;
+	}
+
+	rc = of_property_read_u32(node, "nt_low-power-off-soc0-vbat",
+				&bcdev->low_power_off_soc0_vbat);
+	if (rc < 0) {
+		pr_err("previously nt_low-power-off-soc0-vbat:%d\n", bcdev->low_power_off_soc0_vbat);
+		bcdev->low_power_off_soc0_vbat = 3300;
+		pr_err("current nt_low-power-off-soc0-vbat:%d\n", bcdev->low_power_off_soc0_vbat);
+	}
+	if (13 == bcdev->chg_data_id) {
+		if ((pst->prop[BATT_CHEMISTRY] != DEV_CHEMISTRY_09) && (pst->prop[BATT_CHEMISTRY] != DEV_CHEMISTRY_09A)) {
+			rc = read_property_id(bcdev, pst, BATT_CHEMISTRY);
+				if (rc < 0) {
+					pr_err("Failed to read prop BATT_CHEMISTRY, rc=%d\n",
+						rc);
+					return rc;
+				}
+		}
+		if (false == Has_Written) {
+			if (DEV_CHEMISTRY_09 == pst->prop[BATT_CHEMISTRY]) {
+				bcdev->low_power_off_soc0_vbat = SHUTDOWN_THRESHOLD_09_MV;
+				Has_Written = true;
+			} else if (DEV_CHEMISTRY_09A == pst->prop[BATT_CHEMISTRY]) {
+				bcdev->low_power_off_soc0_vbat = SHUTDOWN_THRESHOLD_09A_MV;
+				Has_Written = true;
+			} else {
+				bcdev->low_power_off_soc0_vbat = SHUTDOWN_THRESHOLD_09A_MV;
+			}
+		}
+	}
+#endif
 	rc = read_property_id(bcdev, pst, BATT_CHG_CTRL_LIM_MAX);
 	if (rc < 0) {
 		pr_err("Failed to read prop BATT_CHG_CTRL_LIM_MAX, rc=%d\n",
@@ -2523,6 +5168,10 @@ static int battery_chg_probe(struct platform_device *pdev)
 	struct thermal_cooling_device *tcd;
 	struct psy_state *pst;
 	int rc, i;
+#ifdef NT_EDIT
+	int wait_adsp_cnt = 0;
+	struct proc_dir_entry *nt_chg_proc_dir = NULL;
+#endif
 
 	bcdev = devm_kzalloc(&pdev->dev, sizeof(*bcdev), GFP_KERNEL);
 	if (!bcdev)
@@ -2540,7 +5189,13 @@ static int battery_chg_probe(struct platform_device *pdev)
 	bcdev->psy_list[PSY_TYPE_WLS].prop_count = WLS_PROP_MAX;
 	bcdev->psy_list[PSY_TYPE_WLS].opcode_get = BC_WLS_STATUS_GET;
 	bcdev->psy_list[PSY_TYPE_WLS].opcode_set = BC_WLS_STATUS_SET;
-
+#ifdef NT_EDIT
+	bcdev->nt_abnormal_status_val = NT_NOTIFY_NORMAL;
+	bcdev->notify_usbtemp_flag = NT_NOTIFY_NOT_FINISH;
+	bcdev->notify_usbinovp_flag = NT_NOTIFY_NOT_FINISH;
+	bcdev->notify_usbtemp_count = NT_NOTIFY_COUNT_START;
+	bcdev->notify_usbinovp_count = NT_NOTIFY_COUNT_START;
+#endif
 	for (i = 0; i < PSY_TYPE_MAX; i++) {
 		bcdev->psy_list[i].prop =
 			devm_kcalloc(&pdev->dev, bcdev->psy_list[i].prop_count,
@@ -2562,6 +5217,9 @@ static int battery_chg_probe(struct platform_device *pdev)
 	INIT_WORK(&bcdev->subsys_up_work, battery_chg_subsys_up_work);
 	INIT_WORK(&bcdev->usb_type_work, battery_chg_update_usb_type_work);
 	INIT_WORK(&bcdev->battery_check_work, battery_chg_check_status_work);
+#ifdef NT_EDIT
+	INIT_WORK(&bcdev->nt_update_event, nt_update_event_work);
+#endif
 	bcdev->dev = dev;
 
 	rc = battery_chg_register_panel_notifier(bcdev);
@@ -2597,6 +5255,22 @@ static int battery_chg_probe(struct platform_device *pdev)
 	bcdev->reboot_notifier.priority = 255;
 	register_reboot_notifier(&bcdev->reboot_notifier);
 
+#ifdef NT_EDIT
+	pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	for (wait_adsp_cnt = 1; wait_adsp_cnt <= WAIT_ADSP_INIT_DONE_1S; wait_adsp_cnt++)	{
+		read_property_id(bcdev, pst, BATT_CHG_CTRL_LIM_MAX);
+		if (bcdev->chg_data_id == 9) {
+			if (pst->prop[BATT_CHG_CTRL_LIM_MAX] == BATTERY_MAX_CURRENT_2)
+				break;
+		} else {
+			if (pst->prop[BATT_CHG_CTRL_LIM_MAX] == BATTERY_MAX_CURRENT)
+				break;
+		}
+		msleep(50);
+	}
+	if(wait_adsp_cnt == WAIT_ADSP_INIT_DONE_1S)
+		pr_err("Cannot read adsp charge prop !!!\n");
+#endif
 	rc = battery_chg_parse_dt(bcdev);
 	if (rc < 0) {
 		dev_err(dev, "Failed to parse dt rc=%d\n", rc);
@@ -2628,7 +5302,18 @@ static int battery_chg_probe(struct platform_device *pdev)
 		class_unregister(&bcdev->battery_class);
 		goto error;
 	}
-
+#ifdef NT_EDIT
+	nt_chg_proc_dir =  proc_mkdir("charger", NULL);
+	if(!nt_chg_proc_dir){
+		pr_err("proc dir creates failed !!\n");
+		return -ENOMEM;
+	}
+	for (i = 0; i < ARRAY_SIZE(entries); i++) {
+		if (!proc_create_data(entries[i].name, 0666, nt_chg_proc_dir, &(entries[i].fops), bcdev)){
+			pr_info("%s: create /proc/charger/%s failed\\n",__func__, entries[i].name);
+		}
+	}
+#endif
 	bcdev->wls_fw_update_time_ms = WLS_FW_UPDATE_TIME_MS;
 	battery_chg_add_debugfs(bcdev);
 	bcdev->notify_en = false;
@@ -2636,6 +5321,15 @@ static int battery_chg_probe(struct platform_device *pdev)
 	device_init_wakeup(bcdev->dev, true);
 	schedule_work(&bcdev->usb_type_work);
 
+#ifdef NT_EDIT
+	bcdev->glink_abnormal_cnt = 0;
+	bcdev->chg_wake = wakeup_source_register(bcdev->dev, "chg_wakelock");
+	INIT_DELAYED_WORK(&bcdev->nt_update_status_work,
+						nt_update_status_function_work);
+	queue_delayed_work(system_wq, &bcdev->nt_update_status_work,
+								round_jiffies(10 * HZ));
+	write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_USB], NT_CHG_KEY_INFO, NT_GET_CHARGE_KEY_INFO);
+#endif
 	rc = get_charge_control_en(bcdev);
 	if (rc < 0)
 		pr_debug("Failed to read charge_control_en, rc = %d\n", rc);
@@ -2683,6 +5377,39 @@ static int battery_chg_remove(struct platform_device *pdev)
 	return 0;
 }
 
+#ifdef NT_EDIT
+void battery_shut_down(struct platform_device *pdev) {
+	struct battery_chg_dev *bcdev = platform_get_drvdata(pdev);
+
+	if (bcdev->chg_data_id == 9)
+		write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY], BATT_SHUT_DOWN, 1);
+	pr_err("battery_shut_down !!!!!\n");
+}
+
+static int qti_charger_suspend(struct device *dev)
+{
+	return 0;
+}
+
+static int qti_charger_resume(struct device *dev)
+{
+	struct battery_chg_dev *bcdev = dev_get_drvdata(dev);
+	if (!bcdev) {
+		pr_err("bcdev is null \n");
+		goto out;
+	}
+	cancel_delayed_work_sync(&bcdev->nt_update_status_work);
+	queue_delayed_work(system_wq, &bcdev->nt_update_status_work,0);
+out:
+	return 0;
+}
+
+static const struct dev_pm_ops qti_charger_pm_ops = {
+	.suspend	= qti_charger_suspend,
+	.resume		= qti_charger_resume,
+};
+#endif
+
 static const struct of_device_id battery_chg_match_table[] = {
 	{ .compatible = "qcom,battery-charger" },
 	{},
@@ -2692,9 +5419,15 @@ static struct platform_driver battery_chg_driver = {
 	.driver = {
 		.name = "qti_battery_charger",
 		.of_match_table = battery_chg_match_table,
+#ifdef NT_EDIT
+		.pm		= &qti_charger_pm_ops,
+#endif
 	},
 	.probe = battery_chg_probe,
 	.remove = battery_chg_remove,
+#ifdef NT_EDIT
+	.shutdown = battery_shut_down,
+#endif
 };
 module_platform_driver(battery_chg_driver);
 

@@ -1134,20 +1134,242 @@ walt_select_task_rq_fair(void *unused, struct task_struct *p, int prev_cpu,
 	*target_cpu = walt_find_energy_efficient_cpu(p, prev_cpu, sync, sibling_count_hint);
 }
 
+#if IS_ENABLED(CONFIG_NOTHING_PERFORMANCE_FEATURE_WALT)
+static bool nt_binder_task_inherit_boost_and_rt(struct binder_transaction *t,
+		struct task_struct *binder_task,
+		int boost,
+		bool inherit_rt)
+{
+	bool ret = false;
+	struct walt_task_struct *binder_task_wts = (binder_task
+			? (struct walt_task_struct *) binder_task->android_vendor_data1 : NULL);
+	struct sched_param rt_param = { .sched_priority = 1 };
+	int final_boost = TASK_BOOST_NONE;
+
+	if (!t || !binder_task || !binder_task_wts) {
+		goto out;
+	}
+
+	if (trace_nt_binder_inherit_boost_and_rt_enabled()) {
+		trace_nt_binder_inherit_boost_and_rt(
+				binder_task_wts,
+				t->android_vendor_data1,
+				boost,
+				inherit_rt,
+				0);
+	}
+
+	if (binder_task_wts->nt_boost != TASK_BOOST_NONE) {
+		t->android_vendor_data1 = TASK_BOOST_NONE;
+
+		final_boost = binder_task_wts->nt_boost;
+		final_boost = (final_boost > boost) ? final_boost : boost;
+		final_boost = (final_boost > binder_task_wts->nt_inherit_boost) ? final_boost : binder_task_wts->nt_inherit_boost;
+		binder_task_wts->nt_inherit_boost = final_boost;
+		binder_task_wts->boost = binder_task_wts->nt_inherit_boost;
+
+		goto handle_inherit_rt;
+	}
+
+	if (binder_task_wts->ori_boost != TASK_BOOST_NONE) {
+		t->android_vendor_data1 = TASK_BOOST_NONE;
+
+		final_boost = boost;
+		final_boost = (final_boost > binder_task_wts->nt_inherit_boost) ? final_boost : binder_task_wts->nt_inherit_boost;
+		binder_task_wts->nt_inherit_boost = final_boost;
+
+		final_boost = (final_boost > binder_task_wts->ori_boost) ? final_boost : binder_task_wts->ori_boost;
+		binder_task_wts->boost = (final_boost > binder_task_wts->boost) ? final_boost : binder_task_wts->boost;
+
+		goto handle_inherit_rt;
+	}
+
+	if (binder_task_wts->nt_inherit_boost != TASK_BOOST_NONE) {
+		final_boost = boost;
+		final_boost = (final_boost > binder_task_wts->nt_inherit_boost) ? final_boost : binder_task_wts->nt_inherit_boost;
+		binder_task_wts->nt_inherit_boost = final_boost;
+		binder_task_wts->boost = (final_boost > binder_task_wts->boost) ? final_boost : binder_task_wts->boost;
+
+		goto handle_inherit_rt;
+	}
+
+	t->android_vendor_data1 = binder_task_wts->boost;
+	binder_task_wts->nt_inherit_boost = boost;
+	binder_task_wts->boost = binder_task_wts->nt_inherit_boost;
+
+
+handle_inherit_rt:
+	if (inherit_rt) {
+		if (!fair_policy(binder_task->policy) && !rt_policy(binder_task->policy)) {
+			goto out;
+		}
+
+		if (binder_task->policy == SCHED_RR) {
+			goto done;
+		}
+
+		binder_task_wts->policy_backup = binder_task->policy;
+		sched_setscheduler_nocheck(binder_task, SCHED_RR, &rt_param);
+	}
+
+done:
+	ret = true;
+
+	if (trace_nt_binder_inherit_boost_and_rt_enabled()) {
+		trace_nt_binder_inherit_boost_and_rt(
+				binder_task_wts,
+				t->android_vendor_data1,
+				boost,
+				inherit_rt,
+				1);
+	}
+
+out:
+	return ret;
+}
+
+static bool nt_binder_task_restore_policy(struct task_struct *binder_task)
+{
+	bool ret = false;
+	struct walt_task_struct *binder_task_wts = (
+			binder_task ? (struct walt_task_struct *) binder_task->android_vendor_data1 : NULL);
+	struct sched_param fair_param = { .sched_priority = 0 };
+	struct sched_param rt_param = { .sched_priority = 1 };
+
+	if (!binder_task || !binder_task_wts) {
+		goto out;
+	}
+
+	if (fair_policy(binder_task_wts->policy_backup)) {
+		sched_setscheduler_nocheck(binder_task, binder_task_wts->policy_backup, &fair_param);
+	} else if (rt_policy(binder_task_wts->policy_backup)) {
+		sched_setscheduler_nocheck(binder_task, binder_task_wts->policy_backup, &rt_param);
+	}
+
+	binder_task_wts->policy_backup = -1;
+	ret = true;
+
+out:
+	return ret;
+}
+
+static void nt_binder_task_restore_boost_and_rt(struct binder_transaction *t, struct task_struct *binder_task)
+{
+	struct walt_task_struct *wts = (
+			binder_task ? (struct walt_task_struct *) binder_task->android_vendor_data1 : NULL);
+
+	if (!t || !wts) {
+		return;
+	}
+
+	if (wts->nt_boost != TASK_BOOST_NONE) {
+		t->android_vendor_data1 = TASK_BOOST_NONE;
+		wts->nt_inherit_boost = TASK_BOOST_NONE;
+		wts->boost = wts->nt_boost;
+		goto try_restore_policy;
+	}
+
+	if (wts->ori_boost != TASK_BOOST_NONE) {
+		t->android_vendor_data1 = TASK_BOOST_NONE;
+		wts->nt_inherit_boost = TASK_BOOST_NONE;
+		wts->boost = wts->ori_boost;
+		goto try_restore_policy;
+	}
+
+	wts->boost = t->android_vendor_data1;
+	t->android_vendor_data1 = TASK_BOOST_NONE;
+	wts->nt_inherit_boost = TASK_BOOST_NONE;
+
+try_restore_policy:
+	if (wts->policy_backup > 0) {
+		nt_binder_task_restore_policy(binder_task);
+	}
+
+	return;
+}
+
+#endif
+
 static void binder_set_priority_hook(void *data,
 				struct binder_transaction *bndrtrans, struct task_struct *task)
 {
 	struct walt_task_struct *wts = (struct walt_task_struct *) task->android_vendor_data1;
 	struct walt_task_struct *current_wts =
 			(struct walt_task_struct *) current->android_vendor_data1;
+#if IS_ENABLED(CONFIG_NOTHING_PERFORMANCE_FEATURE_WALT)
+	int max_boost = TASK_BOOST_NONE;
+	int inherit_boost = TASK_BOOST_NONE;
+	bool inherit_rt = false;
+	bool oneway = !!(bndrtrans->flags & TF_ONE_WAY);
+	struct task_struct *from_proc = (bndrtrans->from ? bndrtrans->from->task : NULL);
+	struct task_struct *to_proc = (bndrtrans->to_proc ? bndrtrans->to_proc->tsk : NULL);
+	struct walt_task_struct *from_wts = NULL;
+	struct walt_task_struct *to_wts = NULL;
+#endif
 
 	if (unlikely(walt_disabled))
 		return;
 
+#if IS_ENABLED(CONFIG_NOTHING_PERFORMANCE_FEATURE_WALT)
+	if (!bndrtrans) {
+		return;
+	}
+
+	if (oneway) {
+		rcu_read_lock();
+		from_proc = find_task_by_vpid(bndrtrans->from_tid);
+		rcu_read_unlock();
+	}
+
+	from_wts = (from_proc ? (struct walt_task_struct *) from_proc->android_vendor_data1 : NULL);
+	to_wts = (to_proc ? (struct walt_task_struct *) to_proc->android_vendor_data1 : NULL);
+
+	if ((from_wts && (from_wts->nt_boost != TASK_BOOST_NONE
+					|| from_wts->nt_inherit_boost != TASK_BOOST_NONE))
+				|| (to_wts && (to_wts->nt_boost != TASK_BOOST_NONE
+						|| to_wts->nt_inherit_boost != TASK_BOOST_NONE))) {
+		if (from_proc) {
+			if (!from_wts
+					|| (from_wts->nt_boost == TASK_BOOST_NONE
+						&& from_wts->nt_inherit_boost == TASK_BOOST_NONE)) {
+				goto check_to_proc;
+			}
+
+
+			max_boost = (from_wts->nt_boost > from_wts->nt_inherit_boost) ? from_wts->nt_boost : from_wts->nt_inherit_boost;
+			inherit_boost = max_boost;
+			inherit_rt |= rt_policy(from_proc->policy);
+		}
+
+check_to_proc:
+		if (to_proc) {
+			if (!to_wts || (to_wts->nt_boost == TASK_BOOST_NONE
+						&& to_wts->nt_inherit_boost == TASK_BOOST_NONE)) {
+				goto try_inherit;
+			}
+
+
+			max_boost = (to_wts->nt_boost > to_wts->nt_inherit_boost) ? to_wts->nt_boost : to_wts->nt_inherit_boost;
+			inherit_boost = (max_boost > inherit_boost) ? max_boost : inherit_boost;
+			inherit_rt |= rt_policy(to_proc->policy);
+		}
+
+try_inherit:
+		if (inherit_rt || inherit_boost != TASK_BOOST_NONE) {
+			nt_binder_task_inherit_boost_and_rt(bndrtrans, task, inherit_boost, inherit_rt);
+		}
+	} else {
+		if (bndrtrans->need_reply && current_wts->boost == TASK_BOOST_STRICT_MAX) {
+			bndrtrans->android_vendor_data1  = wts->boost;
+			wts->boost = TASK_BOOST_STRICT_MAX;
+		}
+	}
+#else
 	if (bndrtrans && bndrtrans->need_reply && current_wts->boost == TASK_BOOST_STRICT_MAX) {
 		bndrtrans->android_vendor_data1  = wts->boost;
 		wts->boost = TASK_BOOST_STRICT_MAX;
 	}
+#endif
 
 	if (current == task)
 		return;
@@ -1180,8 +1402,30 @@ static void binder_restore_priority_hook(void *data,
 	if (unlikely(walt_disabled))
 		return;
 
+#if IS_ENABLED(CONFIG_NOTHING_PERFORMANCE_FEATURE_WALT)
+	if (!bndrtrans || wts->boost == TASK_BOOST_NONE) {
+		return;
+	}
+
+	if (trace_nt_binder_restore_boost_and_policy_enabled()) {
+		trace_nt_binder_restore_boost_and_policy(
+				wts,
+				bndrtrans->android_vendor_data1,
+				0);
+	}
+
+	nt_binder_task_restore_boost_and_rt(bndrtrans, task);
+
+	if (trace_nt_binder_restore_boost_and_policy_enabled()) {
+		trace_nt_binder_restore_boost_and_policy(
+				wts,
+				bndrtrans->android_vendor_data1,
+				1);
+	}
+#else
 	if (bndrtrans && wts->boost == TASK_BOOST_STRICT_MAX)
 		wts->boost = bndrtrans->android_vendor_data1;
+#endif
 }
 
 /*

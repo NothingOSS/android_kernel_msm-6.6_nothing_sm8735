@@ -309,8 +309,12 @@ int dsi_pll_init(struct platform_device *pdev, struct dsi_pll_resource **pll)
 		pll_res->index = 0;
 	}
 
+#if (IS_ENABLED(CONFIG_NOTHING_IS_FROGGERPRO))
+	pll_res->ssc_en = false;
+#else
 	pll_res->ssc_en = of_property_read_bool(pdev->dev.of_node,
 						"qcom,dsi-pll-ssc-en");
+#endif
 
 	if (pll_res->ssc_en) {
 		DSI_PLL_INFO(pll_res, "PLL SSC enabled\n");
